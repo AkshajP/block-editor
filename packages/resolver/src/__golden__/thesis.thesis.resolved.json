@@ -1,0 +1,1509 @@
+{
+  "resolverVersion": "0.7.1",
+  "page": {
+    "size": "A4",
+    "margins": {
+      "top": 85,
+      "bottom": 85,
+      "inner": 99,
+      "outer": 64
+    },
+    "facing": true
+  },
+  "regions": [
+    {
+      "id": "cover",
+      "label": "Title page",
+      "kind": "template",
+      "role": "front",
+      "blocks": [],
+      "lines": [
+        {
+          "style": {
+            "font": "Source Serif 4",
+            "size": 26,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "align": "center",
+            "spaceBefore": 144,
+            "spaceAfter": 36
+          },
+          "runs": [
+            {
+              "text": "Attention in Low-Resource "
+            },
+            {
+              "text": "MT",
+              "marks": [
+                {
+                  "t": "italic"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "style": {
+            "font": "Source Serif 4",
+            "size": 13,
+            "leading": 1.45,
+            "color": "#111111",
+            "align": "center",
+            "spaceAfter": 10
+          },
+          "runs": [
+            {
+              "text": "A. G. Pattanshetty"
+            }
+          ]
+        },
+        {
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "italic": true,
+            "align": "center",
+            "spaceBefore": 48,
+            "spaceAfter": 48
+          },
+          "runs": [
+            {
+              "text": "A thesis submitted for the degree of Doctor of Philosophy"
+            }
+          ]
+        },
+        {
+          "style": {
+            "font": "Source Serif 4",
+            "size": 13,
+            "leading": 1.45,
+            "color": "#111111",
+            "align": "center",
+            "spaceAfter": 10
+          },
+          "runs": [
+            {
+              "text": "University of Edinburgh"
+            }
+          ]
+        },
+        {
+          "style": {
+            "font": "Source Serif 4",
+            "size": 13,
+            "leading": 1.45,
+            "color": "#111111",
+            "align": "center",
+            "spaceAfter": 10
+          },
+          "runs": [
+            {
+              "text": "April 2026"
+            }
+          ]
+        }
+      ],
+      "pageNumbering": null,
+      "breakBefore": "page"
+    },
+    {
+      "id": "prelims",
+      "label": "Preliminaries",
+      "kind": "content",
+      "role": "front",
+      "blocks": [
+        {
+          "id": "blk_abstract",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Abstract"
+              }
+            ],
+            "numbered": true
+          },
+          "region": "prelims",
+          "depth": 1,
+          "counters": {
+            "section1": 0,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "paletteKey": "heading",
+          "text": [
+            {
+              "text": "Abstract"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_abs",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "prelims",
+              "depth": 1,
+              "counters": {
+                "section1": 0,
+                "section2": 0,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "We study "
+                },
+                {
+                  "type": "abbr",
+                  "short": "MT",
+                  "expansion": "machine translation"
+                },
+                {
+                  "text": " in low-resource settings."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "gen_toc",
+          "type": "generated",
+          "attrs": {
+            "generatedId": "gen_toc"
+          },
+          "region": "prelims",
+          "depth": 0,
+          "counters": {},
+          "variant": "gen_toc",
+          "breakBefore": "recto",
+          "style": {
+            "font": "Source Serif 4",
+            "size": 18,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceAfter": 18
+          }
+        },
+        {
+          "id": "gen_lof",
+          "type": "generated",
+          "attrs": {
+            "generatedId": "gen_lof"
+          },
+          "region": "prelims",
+          "depth": 0,
+          "counters": {},
+          "variant": "gen_lof",
+          "breakBefore": "recto",
+          "style": {
+            "font": "Source Serif 4",
+            "size": 18,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceAfter": 18
+          }
+        },
+        {
+          "id": "gen_lot",
+          "type": "generated",
+          "attrs": {
+            "generatedId": "gen_lot"
+          },
+          "region": "prelims",
+          "depth": 0,
+          "counters": {},
+          "variant": "gen_lot",
+          "breakBefore": "recto",
+          "style": {
+            "font": "Source Serif 4",
+            "size": 18,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceAfter": 18
+          }
+        },
+        {
+          "id": "gen_abbr",
+          "type": "generated",
+          "attrs": {
+            "generatedId": "gen_abbr"
+          },
+          "region": "prelims",
+          "depth": 0,
+          "counters": {},
+          "variant": "gen_abbr",
+          "breakBefore": "recto",
+          "style": {
+            "font": "Source Serif 4",
+            "size": 18,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceAfter": 18
+          }
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "lowerRoman",
+        "start": 3,
+        "startFrom": "author"
+      },
+      "footer": {
+        "style": {
+          "font": "Source Serif 4",
+          "size": 9,
+          "leading": 1.45,
+          "color": "#555555"
+        },
+        "center": [
+          {
+            "text": "",
+            "pageNumber": true
+          }
+        ]
+      },
+      "breakBefore": "page"
+    },
+    {
+      "id": "main",
+      "label": "Chapters",
+      "kind": "content",
+      "role": "body",
+      "blocks": [
+        {
+          "id": "blk_ch_intro",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Introduction"
+              }
+            ],
+            "numbered": true,
+            "variant": "chapter",
+            "labelKey": "ch:intro"
+          },
+          "region": "main",
+          "depth": 1,
+          "counters": {
+            "section1": 1,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "variant": "chapter",
+          "paletteKey": "chapter",
+          "breakBefore": "recto",
+          "number": "1",
+          "label": {
+            "placement": "above",
+            "runs": [
+              {
+                "text": "Chapter 1",
+                "style": {
+                  "font": "Source Serif 4",
+                  "size": 13,
+                  "leading": 1.45,
+                  "color": "#6b6b6b",
+                  "italic": true,
+                  "align": "center",
+                  "spaceAfter": 6
+                }
+              }
+            ],
+            "text": "Chapter 1",
+            "includesTitle": false
+          },
+          "text": [
+            {
+              "text": "Introduction"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 24,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "align": "center",
+            "spaceAfter": 28
+          },
+          "children": [
+            {
+              "id": "blk_p_intro",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "main",
+              "depth": 1,
+              "counters": {
+                "section1": 1,
+                "section2": 0,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "A "
+                },
+                {
+                  "type": "abbr",
+                  "short": "CNN",
+                  "expansion": "Convolutional Neural Network"
+                },
+                {
+                  "text": " encoder ("
+                },
+                {
+                  "type": "ref",
+                  "target": "fig:enc",
+                  "targetId": "blk_fig_enc",
+                  "runs": [
+                    {
+                      "text": "Figure 2.1"
+                    }
+                  ],
+                  "resolvedLabel": "Figure 2.1"
+                },
+                {
+                  "text": ") is described in "
+                },
+                {
+                  "type": "ref",
+                  "target": "ch:method",
+                  "targetId": "blk_ch_method",
+                  "runs": [
+                    {
+                      "text": "Chapter 2"
+                    }
+                  ],
+                  "resolvedLabel": "Chapter 2"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            },
+            {
+              "id": "blk_s_motivation",
+              "type": "section",
+              "attrs": {
+                "title": [
+                  {
+                    "text": "Motivation"
+                  }
+                ],
+                "numbered": true
+              },
+              "region": "main",
+              "depth": 2,
+              "counters": {
+                "section1": 1,
+                "section2": 1,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "heading",
+              "number": "1",
+              "label": {
+                "placement": "before",
+                "runs": [
+                  {
+                    "text": "1.1  "
+                  }
+                ],
+                "text": "1.1  ",
+                "includesTitle": false
+              },
+              "text": [
+                {
+                  "text": "Motivation"
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 15,
+                "leading": 1.45,
+                "color": "#111111",
+                "bold": true,
+                "spaceBefore": 18,
+                "spaceAfter": 8,
+                "keepWithNext": true
+              },
+              "children": [
+                {
+                  "id": "blk_p_mot",
+                  "type": "paragraph",
+                  "attrs": {},
+                  "region": "main",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 1,
+                    "section2": 1,
+                    "figure": 0,
+                    "table": 0
+                  },
+                  "paletteKey": "paragraph",
+                  "text": [
+                    {
+                      "text": "Data is scarce."
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 11,
+                    "leading": 1.45,
+                    "color": "#111111",
+                    "align": "justify",
+                    "spaceAfter": 0,
+                    "indentFirstLine": 18,
+                    "widows": 2,
+                    "orphans": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "blk_ch_method",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Method"
+              }
+            ],
+            "numbered": true,
+            "variant": "chapter",
+            "labelKey": "ch:method"
+          },
+          "region": "main",
+          "depth": 1,
+          "counters": {
+            "section1": 2,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "variant": "chapter",
+          "paletteKey": "chapter",
+          "breakBefore": "recto",
+          "number": "2",
+          "label": {
+            "placement": "above",
+            "runs": [
+              {
+                "text": "Chapter 2",
+                "style": {
+                  "font": "Source Serif 4",
+                  "size": 13,
+                  "leading": 1.45,
+                  "color": "#6b6b6b",
+                  "italic": true,
+                  "align": "center",
+                  "spaceAfter": 6
+                }
+              }
+            ],
+            "text": "Chapter 2",
+            "includesTitle": false
+          },
+          "text": [
+            {
+              "text": "Method"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 24,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "align": "center",
+            "spaceAfter": 28
+          },
+          "children": [
+            {
+              "id": "blk_s_arch",
+              "type": "section",
+              "attrs": {
+                "title": [
+                  {
+                    "text": "Architecture"
+                  }
+                ],
+                "numbered": true,
+                "labelKey": "sec:arch"
+              },
+              "region": "main",
+              "depth": 2,
+              "counters": {
+                "section1": 2,
+                "section2": 1,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "heading",
+              "number": "1",
+              "label": {
+                "placement": "before",
+                "runs": [
+                  {
+                    "text": "2.1  "
+                  }
+                ],
+                "text": "2.1  ",
+                "includesTitle": false
+              },
+              "text": [
+                {
+                  "text": "Architecture"
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 15,
+                "leading": 1.45,
+                "color": "#111111",
+                "bold": true,
+                "spaceBefore": 18,
+                "spaceAfter": 8,
+                "keepWithNext": true
+              },
+              "children": [
+                {
+                  "id": "blk_fig_enc",
+                  "type": "figure",
+                  "attrs": {
+                    "assetId": "ast_enc",
+                    "title": [
+                      {
+                        "text": "Encoder stack"
+                      }
+                    ],
+                    "alt": "Six stacked encoder layers",
+                    "numbered": true,
+                    "labelKey": "fig:enc"
+                  },
+                  "region": "main",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 1,
+                    "figure": 1,
+                    "table": 0
+                  },
+                  "paletteKey": "figure",
+                  "number": "1",
+                  "label": {
+                    "placement": "below",
+                    "runs": [
+                      {
+                        "text": "Figure 2.1",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": "
+                      },
+                      {
+                        "text": "Encoder stack",
+                        "style": {
+                          "italic": true
+                        }
+                      }
+                    ],
+                    "text": "Figure 2.1: Encoder stack",
+                    "includesTitle": true
+                  },
+                  "text": [
+                    {
+                      "text": "Encoder stack"
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  }
+                },
+                {
+                  "id": "blk_tbl_res",
+                  "type": "table",
+                  "attrs": {
+                    "title": [
+                      {
+                        "text": "Results"
+                      }
+                    ],
+                    "numbered": true,
+                    "labelKey": "tbl:res",
+                    "header": "firstRow",
+                    "columns": 1
+                  },
+                  "region": "main",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 1,
+                    "figure": 1,
+                    "table": 1
+                  },
+                  "paletteKey": "table",
+                  "number": "1",
+                  "label": {
+                    "placement": "above",
+                    "runs": [
+                      {
+                        "text": "Table 2.1",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": "
+                      },
+                      {
+                        "text": "Results",
+                        "style": {
+                          "italic": true
+                        }
+                      }
+                    ],
+                    "text": "Table 2.1: Results",
+                    "includesTitle": true
+                  },
+                  "text": [
+                    {
+                      "text": "Results"
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  },
+                  "frameStyle": {
+                    "width": 100,
+                    "spaceBefore": 6,
+                    "spaceAfter": 12,
+                    "borderTop": {
+                      "width": 0.75
+                    },
+                    "borderBottom": {
+                      "width": 0.75
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "blk_tr",
+                      "type": "tableRow",
+                      "attrs": {},
+                      "region": "main",
+                      "depth": 2,
+                      "counters": {
+                        "section1": 2,
+                        "section2": 1,
+                        "figure": 1,
+                        "table": 1
+                      },
+                      "children": [
+                        {
+                          "id": "blk_tc",
+                          "type": "tableCell",
+                          "attrs": {},
+                          "region": "main",
+                          "depth": 2,
+                          "counters": {
+                            "section1": 2,
+                            "section2": 1,
+                            "figure": 1,
+                            "table": 1
+                          },
+                          "style": {
+                            "font": "Source Serif 4",
+                            "size": 10,
+                            "leading": 1.45,
+                            "color": "#111111",
+                            "padding": {
+                              "top": 3,
+                              "right": 6,
+                              "bottom": 3,
+                              "left": 6
+                            },
+                            "borderBottom": {
+                              "width": 0.25,
+                              "color": "#999999"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "blk_p_cell",
+                              "type": "paragraph",
+                              "attrs": {},
+                              "region": "main",
+                              "depth": 2,
+                              "counters": {
+                                "section1": 2,
+                                "section2": 1,
+                                "figure": 1,
+                                "table": 1
+                              },
+                              "paletteKey": "paragraph",
+                              "text": [
+                                {
+                                  "text": "BLEU 31.2"
+                                }
+                              ],
+                              "style": {
+                                "font": "Source Serif 4",
+                                "size": 11,
+                                "leading": 1.45,
+                                "color": "#111111",
+                                "align": "justify",
+                                "spaceAfter": 0,
+                                "indentFirstLine": 18,
+                                "widows": 2,
+                                "orphans": 2
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "blk_fig_nocap",
+                  "type": "figure",
+                  "attrs": {
+                    "assetId": "ast_raw",
+                    "title": [],
+                    "alt": "",
+                    "numbered": true
+                  },
+                  "region": "main",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 1,
+                    "figure": 2,
+                    "table": 1
+                  },
+                  "paletteKey": "figure",
+                  "number": "2",
+                  "label": {
+                    "placement": "below",
+                    "runs": [
+                      {
+                        "text": "Figure 2.2",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": "
+                      }
+                    ],
+                    "text": "Figure 2.2: ",
+                    "includesTitle": true
+                  },
+                  "text": [],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  }
+                }
+              ]
+            },
+            {
+              "id": "blk_p_method",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "main",
+              "depth": 1,
+              "counters": {
+                "section1": 2,
+                "section2": 1,
+                "figure": 2,
+                "table": 1
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "Unlike a "
+                },
+                {
+                  "type": "abbr",
+                  "short": "CNN",
+                  "expansion": "Cable News Network"
+                },
+                {
+                  "text": ", an "
+                },
+                {
+                  "type": "abbr",
+                  "short": "RNN"
+                },
+                {
+                  "text": " is recurrent; see "
+                },
+                {
+                  "type": "ref",
+                  "target": "tbl:res",
+                  "targetId": "blk_tbl_res",
+                  "runs": [
+                    {
+                      "text": "Table 2.1"
+                    }
+                  ],
+                  "resolvedLabel": "Table 2.1"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "blk_interlude",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Interlude"
+              }
+            ],
+            "numbered": true
+          },
+          "region": "main",
+          "depth": 1,
+          "counters": {
+            "section1": 2,
+            "section2": 1,
+            "figure": 2,
+            "table": 1
+          },
+          "paletteKey": "heading",
+          "text": [
+            {
+              "text": "Interlude"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_interlude",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "main",
+              "depth": 1,
+              "counters": {
+                "section1": 2,
+                "section2": 1,
+                "figure": 2,
+                "table": 1
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "A short aside."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "decimal",
+        "start": 1,
+        "startFrom": "template"
+      },
+      "footer": {
+        "style": {
+          "font": "Source Serif 4",
+          "size": 9,
+          "leading": 1.45,
+          "color": "#555555"
+        },
+        "left": [
+          {
+            "text": "University of Edinburgh"
+          }
+        ],
+        "right": [
+          {
+            "text": "",
+            "pageNumber": true
+          }
+        ]
+      },
+      "breakBefore": "recto"
+    },
+    {
+      "id": "end",
+      "label": "End matter",
+      "kind": "content",
+      "role": "back",
+      "blocks": [
+        {
+          "id": "blk_ack",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Acknowledgements"
+              }
+            ],
+            "numbered": false
+          },
+          "region": "end",
+          "depth": 1,
+          "counters": {
+            "section1": 2,
+            "section2": 1,
+            "figure": 2,
+            "table": 1
+          },
+          "paletteKey": "heading",
+          "text": [
+            {
+              "text": "Acknowledgements"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_ack",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "end",
+              "depth": 1,
+              "counters": {
+                "section1": 2,
+                "section2": 1,
+                "figure": 2,
+                "table": 1
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "Thanks to my supervisor."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "decimal",
+        "start": "continue",
+        "startFrom": "template"
+      },
+      "footer": {
+        "style": {
+          "font": "Source Serif 4",
+          "size": 9,
+          "leading": 1.45,
+          "color": "#555555"
+        },
+        "left": [
+          {
+            "text": "University of Edinburgh"
+          }
+        ],
+        "right": [
+          {
+            "text": "",
+            "pageNumber": true
+          }
+        ]
+      },
+      "breakBefore": "page"
+    }
+  ],
+  "generated": [
+    {
+      "id": "gen_toc",
+      "macro": "toc",
+      "title": "Contents",
+      "place": {
+        "region": "prelims",
+        "order": 30
+      },
+      "entries": [
+        {
+          "depth": 1,
+          "targetId": "blk_ch_intro",
+          "runs": [
+            {
+              "text": "1  Introduction"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_ch_intro"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 2,
+          "targetId": "blk_s_motivation",
+          "runs": [
+            {
+              "text": "1.1  Motivation"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 10.5,
+            "leading": 1.45,
+            "color": "#111111",
+            "indentLeft": 18
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_s_motivation"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_ch_method",
+          "runs": [
+            {
+              "text": "2  Method"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_ch_method"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 2,
+          "targetId": "blk_s_arch",
+          "runs": [
+            {
+              "text": "2.1  Architecture"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 10.5,
+            "leading": 1.45,
+            "color": "#111111",
+            "indentLeft": 18
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_s_arch"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_interlude",
+          "runs": [
+            {
+              "text": "Interlude"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_interlude"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_ack",
+          "runs": [
+            {
+              "text": "Acknowledgements"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_ack"
+          ],
+          "pages": null
+        }
+      ]
+    },
+    {
+      "id": "gen_lof",
+      "macro": "listOfFigures",
+      "title": "List of Figures",
+      "place": {
+        "region": "prelims",
+        "order": 40
+      },
+      "entries": [
+        {
+          "depth": 1,
+          "targetId": "blk_fig_enc",
+          "runs": [
+            {
+              "text": "2.1  Encoder stack"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_fig_enc"
+          ],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_fig_nocap",
+          "runs": [
+            {
+              "text": "2.2  "
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_fig_nocap"
+          ],
+          "pages": null
+        }
+      ]
+    },
+    {
+      "id": "gen_lot",
+      "macro": "listOfTables",
+      "title": "List of Tables",
+      "place": {
+        "region": "prelims",
+        "order": 50
+      },
+      "entries": [
+        {
+          "depth": 1,
+          "targetId": "blk_tbl_res",
+          "runs": [
+            {
+              "text": "2.1  Results"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 8
+          },
+          "leader": "dots",
+          "showPage": true,
+          "pageKeys": [
+            "blk_tbl_res"
+          ],
+          "pages": null
+        }
+      ]
+    },
+    {
+      "id": "gen_abbr",
+      "macro": "abbreviations",
+      "title": "List of Abbreviations",
+      "place": {
+        "region": "prelims",
+        "order": 60
+      },
+      "entries": [
+        {
+          "depth": 1,
+          "targetId": "blk_p_intro",
+          "runs": [
+            {
+              "text": "CNN",
+              "style": {
+                "bold": true
+              }
+            },
+            {
+              "text": "  Convolutional Neural Network"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 4
+          },
+          "leader": "none",
+          "showPage": false,
+          "pageKeys": [],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_p_abs",
+          "runs": [
+            {
+              "text": "MT",
+              "style": {
+                "bold": true
+              }
+            },
+            {
+              "text": "  machine translation"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 4
+          },
+          "leader": "none",
+          "showPage": false,
+          "pageKeys": [],
+          "pages": null
+        },
+        {
+          "depth": 1,
+          "targetId": "blk_p_method",
+          "runs": [
+            {
+              "text": "RNN",
+              "style": {
+                "bold": true
+              }
+            },
+            {
+              "text": "  "
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 11,
+            "leading": 1.45,
+            "color": "#111111",
+            "spaceBefore": 4
+          },
+          "leader": "none",
+          "showPage": false,
+          "pageKeys": [],
+          "pages": null
+        }
+      ]
+    }
+  ],
+  "fields": {
+    "title": [
+      {
+        "text": "Attention in Low-Resource "
+      },
+      {
+        "text": "MT",
+        "marks": [
+          {
+            "t": "italic"
+          }
+        ]
+      }
+    ],
+    "author": "A. G. Pattanshetty",
+    "supervisor": "Dr. R. Mehta",
+    "institution": "University of Edinburgh",
+    "submittedOn": "2026-04-02",
+    "figureCount": 2,
+    "bodyWords": 33
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "REQUIRED_MISSING",
+      "message": "Image needs a title",
+      "blockId": "blk_fig_nocap"
+    },
+    {
+      "severity": "error",
+      "code": "REQUIRED_MISSING",
+      "message": "Image needs alt text",
+      "blockId": "blk_fig_nocap"
+    },
+    {
+      "severity": "warning",
+      "code": "ABBR_CONFLICT",
+      "message": "\"CNN\" is expanded as \"Cable News Network\" here but \"Convolutional Neural Network\" earlier",
+      "blockId": "blk_p_method"
+    },
+    {
+      "severity": "warning",
+      "code": "ABBR_NO_EXPANSION",
+      "message": "\"RNN\" is used but never expanded",
+      "blockId": "blk_p_method"
+    }
+  ],
+  "pageRefsPending": [
+    "blk_ch_intro",
+    "blk_s_motivation",
+    "blk_ch_method",
+    "blk_s_arch",
+    "blk_interlude",
+    "blk_ack",
+    "blk_fig_enc",
+    "blk_fig_nocap",
+    "blk_tbl_res"
+  ]
+}

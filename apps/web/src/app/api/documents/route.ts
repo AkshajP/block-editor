@@ -4,7 +4,11 @@ import {
   getDocumentPermissions,
 } from "@block-editor/authz";
 import { prisma } from "@block-editor/db";
+import { contentHash } from "@block-editor/doc-model";
+import type { TemplateSpec } from "@block-editor/template";
 import { NextResponse } from "next/server";
+
+import { activeWorkspaceIds, provisionedContent, publishedVersion } from "@/lib/templates";
 
 export async function GET() {
   const session = await auth();
@@ -66,7 +70,7 @@ export async function GET() {
   return NextResponse.json(results.filter(Boolean));
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.keycloakSub)
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
@@ -84,16 +88,51 @@ export async function POST() {
   if (!membership)
     return NextResponse.json({ error: "no workspace membership" }, { status: 403 });
 
-  const document = await prisma.document.create({
-    data: {
-      title: "Untitled Document",
-      workspaceId: membership.workspaceId,
-      createdById: user.id,
-    },
+  // { templateId, version } picks any published version the user may use;
+  // without one, the latest published system "core-base" (seeded by
+  // packages/db/prisma/seed.ts).
+  const body = await request.json().catch(() => ({}));
+  const title = typeof body?.title === "string" && body.title.trim() ? body.title.trim() : "Untitled Document";
+  let templateVersion;
+  if (body?.templateId !== undefined) {
+    if (typeof body.templateId !== "string" || !Number.isInteger(body.version))
+      return NextResponse.json({ error: "templateId (string) and version (integer) are required together" }, { status: 400 });
+    templateVersion = await publishedVersion(body.templateId, body.version, await activeWorkspaceIds(user.id));
+    if (!templateVersion)
+      return NextResponse.json({ error: "template version not found or not published" }, { status: 404 });
+  } else {
+    templateVersion = await prisma.templateVersion.findFirst({
+      where: { template: { workspaceId: null, slug: "core-base" }, status: "PUBLISHED" },
+      orderBy: { version: "desc" },
+    });
+    if (!templateVersion)
+      return NextResponse.json(
+        { error: "system template 'core-base' is not seeded — run pnpm db:seed" },
+        { status: 500 }
+      );
+  }
+
+  // Provisioning is server-side and part of creation: the locked skeleton
+  // is in place before anyone opens the document.
+  const { content } = provisionedContent(templateVersion.flatSpec as unknown as TemplateSpec);
+  const document = await prisma.$transaction(async (tx) => {
+    const created = await tx.document.create({
+      data: {
+        title,
+        workspaceId: membership.workspaceId,
+        createdById: user.id,
+        templateId: templateVersion.templateId,
+        templateVersion: templateVersion.version,
+      },
+    });
+    await tx.documentCheckpoint.create({
+      data: { documentId: created.id, contentJson: content as object, contentHash: contentHash(content) },
+    });
+    return created;
   });
 
   return NextResponse.json(
-    { id: document.id, title: document.title },
+    { id: document.id, title: document.title, templateId: document.templateId, templateVersion: document.templateVersion },
     { status: 201 },
   );
 }

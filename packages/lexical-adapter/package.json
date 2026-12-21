@@ -1,0 +1,25 @@
+{
+  "name": "@block-editor/lexical-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@block-editor/doc-model": "workspace:*",
+    "lexical": "0.54.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25",
+    "@vitest/coverage-v8": "^4.0.18",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}

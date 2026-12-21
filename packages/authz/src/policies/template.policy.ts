@@ -17,9 +17,9 @@ export class TemplatePolicy {
   static canEdit(
     user: Pick<User, "id">,
     userPermissions: string[],
-    template: Pick<Template, "createdById" | "isSystem">
+    template: Pick<Template, "createdById" | "workspaceId">
   ): boolean {
-    if (template.isSystem) return false;
+    if (template.workspaceId === null) return false;
     if (hasPermission(userPermissions, PERMISSIONS.DOCUMENT_MANAGE_ALL)) {
       return true;
     }
@@ -43,9 +43,9 @@ export class TemplatePolicy {
   static canDelete(
     user: Pick<User, "id">,
     userPermissions: string[],
-    template: Pick<Template, "createdById" | "isSystem">
+    template: Pick<Template, "createdById" | "workspaceId">
   ): boolean {
-    if (template.isSystem) return false;
+    if (template.workspaceId === null) return false;
     if (hasPermission(userPermissions, PERMISSIONS.DOCUMENT_MANAGE_ALL)) {
       return true;
     }

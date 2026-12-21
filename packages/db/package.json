@@ -16,6 +16,8 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@block-editor/doc-model": "workspace:*",
+    "@block-editor/template": "workspace:*",
     "@prisma/client": "^6.0.0"
   },
   "devDependencies": {

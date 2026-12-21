@@ -66,3 +66,32 @@ export async function PATCH(
 
   return NextResponse.json({ id: updated.id, title: updated.title });
 }
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  const session = await auth();
+  if (!session?.user?.keycloakSub)
+    return NextResponse.json({ error: "not authenticated" }, { status: 401 });
+
+  const user = await prisma.user.findUnique({
+    where: { keycloakSub: session.user.keycloakSub },
+  });
+  if (!user)
+    return NextResponse.json({ error: "user not found" }, { status: 404 });
+
+  const document = await prisma.document.findUnique({ where: { id } });
+  if (!document)
+    return NextResponse.json({ error: "document not found" }, { status: 404 });
+
+  const permissions = await getDocumentPermissions(user.id, document);
+  if (!DocumentPolicy.canDelete(user, permissions, document))
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+
+  // Checkpoint, members, blocklist and snapshots cascade.
+  await prisma.document.delete({ where: { id } });
+  return new NextResponse(null, { status: 204 });
+}

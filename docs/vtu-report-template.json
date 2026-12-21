@@ -1,0 +1,555 @@
+{
+  "page": {
+    "size": "A4",
+    "facing": false,
+    "margins": {
+      "top": 72,
+      "inner": 72,
+      "outer": 72,
+      "bottom": 72
+    }
+  },
+  "refs": {},
+  "blocks": {
+    "figure": {
+      "frameStyle": "figureFrame"
+    },
+    "generated": {
+      "style": "tocTitle",
+      "startOnPage": "next"
+    },
+    "section@main": {
+      "style": "chapterBand"
+    },
+    "paragraph@end": {
+      "style": "endBody"
+    }
+  },
+  "fields": {
+    "course": {
+      "type": "string",
+      "required": true,
+      "label": "Course name"
+    },
+    "courseCode": {
+      "type": "string",
+      "required": true,
+      "label": "Course code"
+    },
+    "branch": {
+      "type": "string",
+      "required": true,
+      "label": "Branch",
+      "default": "COMPUTER SCIENCE AND ENGINEERING"
+    },
+    "studentName": {
+      "type": "string",
+      "required": true,
+      "label": "Student name"
+    },
+    "usn": {
+      "type": "string",
+      "required": true,
+      "label": "USN"
+    },
+    "academicYear": {
+      "type": "string",
+      "required": true,
+      "label": "Academic year"
+    },
+    "institution": {
+      "type": "string",
+      "required": true,
+      "label": "Institution",
+      "default": "RV Institute of Technology and Management"
+    }
+  },
+  "styles": {
+    "endBody": {
+      "size": 10,
+      "inherit": "body"
+    },
+    "fieldKey": {
+      "bold": true,
+      "size": 11,
+      "align": "left",
+      "width": 30,
+      "inherit": "base",
+      "padding": {
+        "top": 4,
+        "left": 8,
+        "right": 8,
+        "bottom": 4
+      },
+      "background": "#e8ecf3",
+      "borderBottom": {
+        "color": "#555555",
+        "width": 0.5
+      }
+    },
+    "tocTitle": {
+      "bold": true,
+      "size": 18,
+      "inherit": "base",
+      "spaceAfter": 18
+    },
+    "coverTitle": {
+      "bold": true,
+      "size": 28,
+      "align": "center",
+      "inherit": "base",
+      "spaceAfter": 32,
+      "spaceBefore": 160
+    },
+    "fieldValue": {
+      "size": 11,
+      "align": "left",
+      "inherit": "base",
+      "padding": {
+        "top": 4,
+        "left": 8,
+        "right": 8,
+        "bottom": 4
+      },
+      "borderBottom": {
+        "color": "#555555",
+        "width": 0.5
+      }
+    },
+    "footerMain": {
+      "size": 9,
+      "color": "#333333",
+      "inherit": "base",
+      "padding": {
+        "top": 4
+      },
+      "borderTop": {
+        "color": "#333333",
+        "width": 0.5
+      },
+      "spaceBefore": 12
+    },
+    "chapterBand": {
+      "size": 18,
+      "inherit": "h1",
+      "padding": {
+        "top": 3,
+        "left": 6,
+        "right": 6,
+        "bottom": 3
+      },
+      "background": "#e8ecf3",
+      "spaceBefore": 18,
+      "borderBottom": {
+        "color": "#555555",
+        "width": 0.75
+      }
+    },
+    "fieldsFrame": {
+      "align": "center",
+      "width": 80,
+      "border": {
+        "color": "#555555",
+        "width": 0.75
+      }
+    },
+    "figureFrame": {
+      "align": "center",
+      "width": 90,
+      "border": {
+        "color": "#999999",
+        "width": 0.5
+      },
+      "padding": 8,
+      "spaceAfter": 12,
+      "spaceBefore": 6
+    },
+    "footerPrelims": {
+      "size": 9,
+      "color": "#555555",
+      "italic": true,
+      "inherit": "base",
+      "spaceBefore": 12
+    },
+    "courseName": {
+      "inherit": "base",
+      "size": 12,
+      "bold": true,
+      "color": "#ff0000",
+      "align": "center"
+    },
+    "vtuBase": {
+      "inherit": "base",
+      "size": 13,
+      "leading": 1.25,
+      "bold": true,
+      "align": "center",
+      "spaceBefore": 0,
+      "spaceAfter": 14
+    },
+    "vtuBoldTight": {
+      "inherit": "vtuBase",
+      "spaceAfter": 4
+    },
+    "vtuTitle": {
+      "inherit": "vtuBase",
+      "italic": true
+    },
+    "vtuItalic": {
+      "inherit": "vtuBase",
+      "size": 12,
+      "bold": false,
+      "italic": true
+    },
+    "vtuHeadRed": {
+      "inherit": "vtuBase",
+      "color": "#e00000",
+      "spaceAfter": 0
+    },
+    "vtuHeadRedLogo": {
+      "inherit": "vtuHeadRed",
+      "spaceAfter": 100
+    },
+    "vtuRed": {
+      "inherit": "vtuBase",
+      "color": "#e00000"
+    },
+    "vtuRedTight": {
+      "inherit": "vtuRed",
+      "spaceAfter": 4
+    },
+    "vtuRedItalic": {
+      "inherit": "vtuRed",
+      "italic": true
+    },
+    "vtuStudentLogo": {
+      "inherit": "vtuBase",
+      "spaceAfter": 110
+    },
+    "vtuSmall": {
+      "inherit": "vtuBase",
+      "size": 12,
+      "spaceAfter": 0
+    },
+    "vtuYear": {
+      "inherit": "vtuBase",
+      "size": 12,
+      "spaceBefore": 36
+    }
+  },
+  "extends": {
+    "id": "core-base",
+    "version": 1
+  },
+  "regions": [
+    {
+      "id": "cover",
+      "label": "Cover",
+      "kind": "template",
+      "role": "front",
+      "pageNumbering": null,
+      "border": {
+        "width": 1,
+        "inset": 36
+      },
+      "lines": [
+        {
+          "style": "vtuHeadRed",
+          "runs": [
+            {
+              "lit": "VISVESVARAYA TECHNOLOGICAL UNIVERSITY"
+            }
+          ]
+        },
+        {
+          "style": "vtuHeadRedLogo",
+          "runs": [
+            {
+              "lit": "“Jnana Sangama”, Belagavi, Karnataka"
+            }
+          ]
+        },
+        {
+          "style": "vtuBoldTight",
+          "runs": [
+            {
+              "lit": "Assignment report on"
+            }
+          ]
+        },
+        {
+          "style": "vtuTitle",
+          "runs": [
+            {
+              "lit": "“"
+            },
+            {
+              "field": "title"
+            },
+            {
+              "lit": "”"
+            }
+          ]
+        },
+        {
+          "style": "vtuItalic",
+          "runs": [
+            {
+              "lit": "for the courses"
+            }
+          ]
+        },
+        {
+          "style": "vtuBase",
+          "runs": [
+            {
+              "field": "course"
+            }
+          ]
+        },
+        {
+          "style": "vtuBase",
+          "runs": [
+            {
+              "lit": "("
+            },
+            {
+              "field": "courseCode"
+            },
+            {
+              "lit": ")"
+            }
+          ]
+        },
+        {
+          "style": "vtuItalic",
+          "runs": [
+            {
+              "lit": "of"
+            }
+          ]
+        },
+        {
+          "style": "vtuRed",
+          "runs": [
+            {
+              "lit": "BACHELOR OF ENGINEERING"
+            }
+          ]
+        },
+        {
+          "style": "vtuRedItalic",
+          "runs": [
+            {
+              "lit": "in"
+            }
+          ]
+        },
+        {
+          "style": "vtuRedTight",
+          "runs": [
+            {
+              "field": "branch"
+            }
+          ]
+        },
+        {
+          "style": "vtuRedItalic",
+          "runs": [
+            {
+              "lit": "Submitted by"
+            }
+          ]
+        },
+        {
+          "style": "vtuStudentLogo",
+          "runs": [
+            {
+              "field": "studentName"
+            },
+            {
+              "lit": " ("
+            },
+            {
+              "field": "usn"
+            },
+            {
+              "lit": ")"
+            }
+          ]
+        },
+        {
+          "style": "vtuRedTight",
+          "runs": [
+            {
+              "lit": "RV INSTITUTE OF TECHNOLOGY AND MANAGEMENT®"
+            }
+          ]
+        },
+        {
+          "style": "vtuSmall",
+          "runs": [
+            {
+              "lit": "(Affiliated to Visvesvaraya Technological University, Belagavi & Approved by AICTE, New Delhi)"
+            }
+          ]
+        },
+        {
+          "style": "vtuSmall",
+          "runs": [
+            {
+              "lit": "Chaitanya Layout, JP Nagar 8ᵗʰ Phase, Kothanur, Bengaluru-560076"
+            }
+          ]
+        },
+        {
+          "style": "vtuYear",
+          "runs": [
+            {
+              "field": "academicYear"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prelims",
+      "kind": "content",
+      "role": "front",
+      "label": "Preliminaries",
+      "border": null,
+      "footer": {
+        "left": [
+          {
+            "field": "institution"
+          }
+        ],
+        "right": [
+          {
+            "pageNumber": true
+          }
+        ],
+        "style": "footerPrelims"
+      },
+      "pageNumbering": {
+        "start": 1,
+        "numeral": "lowerRoman"
+      }
+    },
+    {
+      "id": "main",
+      "kind": "content",
+      "role": "body",
+      "label": "Report",
+      "border": {
+        "color": "#333333",
+        "inset": 24,
+        "style": "solid",
+        "width": 0.75
+      },
+      "footer": {
+        "left": [
+          {
+            "field": "institution"
+          }
+        ],
+        "right": [
+          {
+            "pageNumber": true
+          }
+        ],
+        "style": "footerMain"
+      },
+      "topLevel": [
+        "section"
+      ],
+      "pageNumbering": {
+        "start": 1,
+        "numeral": "decimal"
+      }
+    },
+    {
+      "id": "end",
+      "kind": "content",
+      "role": "back",
+      "label": "End pages",
+      "border": null,
+      "footer": {
+        "style": "footerMain",
+        "center": [
+          {
+            "pageNumber": true
+          }
+        ]
+      },
+      "pageNumbering": {
+        "start": "continue",
+        "numeral": "decimal"
+      }
+    }
+  ],
+  "counters": {},
+  "generated": [
+    {
+      "id": "gen_toc",
+      "macro": "toc",
+      "place": {
+        "order": 10,
+        "region": "prelims"
+      },
+      "title": "Contents",
+      "entries": {
+        "1": {
+          "runs": [
+            {
+              "counter": "section1"
+            },
+            {
+              "lit": "  "
+            },
+            {
+              "field": "self.title"
+            }
+          ],
+          "style": "tocEntry1",
+          "leader": "dots",
+          "showPage": true,
+          "unnumbered": {
+            "runs": [
+              {
+                "field": "self.title"
+              }
+            ]
+          }
+        },
+        "2": {
+          "runs": [
+            {
+              "counter": "section1"
+            },
+            {
+              "lit": "."
+            },
+            {
+              "counter": "section2"
+            },
+            {
+              "lit": "  "
+            },
+            {
+              "field": "self.title"
+            }
+          ],
+          "style": "tocEntry2",
+          "leader": "dots",
+          "showPage": true
+        }
+      },
+      "options": {
+        "maxDepth": 2
+      }
+    }
+  ],
+  "specVersion": 1,
+  "onUnknownBlock": "fallbackParagraph"
+}

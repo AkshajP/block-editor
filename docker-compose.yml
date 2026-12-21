@@ -19,7 +19,7 @@ services:
       - ./configs/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.2.3
+    image: keycloak/keycloak:26.2.3
     container_name: block-editor-keycloak
     restart: unless-stopped
     command: ["start-dev", "--import-realm"]

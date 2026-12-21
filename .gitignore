@@ -41,8 +41,9 @@ yarn-error.log*
 next-env.d.ts
 yjs-wss-db/
 
+**/dist
+**/build
 **/node_modules
 
 .turbo
 .next
-migrations

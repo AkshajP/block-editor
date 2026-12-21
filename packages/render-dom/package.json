@@ -1,0 +1,38 @@
+{
+  "name": "@block-editor/render-dom",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./paged": "./src/paged/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "dependencies": {
+    "@block-editor/resolver": "workspace:*",
+    "@block-editor/template": "workspace:*",
+    "@block-editor/fonts": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^25",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "^19",
+    "react-dom": "^19",
+    "vitest": "^4.0.18",
+    "@vitest/coverage-v8": "^4.0.18",
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^25",
+    "@block-editor/doc-model": "workspace:*"
+  }
+}

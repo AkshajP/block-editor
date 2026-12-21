@@ -124,3 +124,12 @@
     @apply bg-background text-foreground;
   }
 }
+/* Editor chrome: a block the template provisions and locks. */
+[data-region-editor] [data-locked]::after {
+  content: "🔒";
+  margin-left: 0.5rem;
+  font-size: 0.65em;
+  vertical-align: middle;
+  opacity: 0.45;
+  user-select: none;
+}

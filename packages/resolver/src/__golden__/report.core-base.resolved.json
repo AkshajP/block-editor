@@ -1,0 +1,787 @@
+{
+  "resolverVersion": "0.7.1",
+  "page": {
+    "size": "A4",
+    "margins": {
+      "top": 72,
+      "bottom": 72,
+      "inner": 72,
+      "outer": 72
+    },
+    "facing": false
+  },
+  "regions": [
+    {
+      "id": "front",
+      "label": "Front matter",
+      "kind": "content",
+      "role": "front",
+      "blocks": [
+        {
+          "id": "blk_f_title",
+          "type": "field",
+          "attrs": {
+            "fieldKey": "title"
+          },
+          "region": "front",
+          "depth": 0,
+          "counters": {
+            "section1": 0,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "text": [
+            {
+              "text": "System Design Report"
+            }
+          ]
+        },
+        {
+          "id": "blk_f_author",
+          "type": "field",
+          "attrs": {
+            "fieldKey": "author"
+          },
+          "region": "front",
+          "depth": 0,
+          "counters": {
+            "section1": 0,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "text": [
+            {
+              "text": "Team Platform"
+            }
+          ]
+        },
+        {
+          "id": "blk_abstract",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Abstract"
+              }
+            ],
+            "numbered": true
+          },
+          "region": "front",
+          "depth": 1,
+          "counters": {
+            "section1": 0,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "paletteKey": "heading",
+          "text": [
+            {
+              "text": "Abstract"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_abs",
+              "type": "paragraph",
+              "attrs": {
+                "role": "abstract"
+              },
+              "region": "front",
+              "depth": 1,
+              "counters": {
+                "section1": 0,
+                "section2": 0,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "A collaborative editor with live PDF preview."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "lowerRoman",
+        "start": 1,
+        "startFrom": "template"
+      },
+      "breakBefore": "page"
+    },
+    {
+      "id": "body",
+      "label": "Body",
+      "kind": "content",
+      "role": "body",
+      "blocks": [
+        {
+          "id": "blk_intro",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Introduction"
+              }
+            ],
+            "numbered": true,
+            "labelKey": "sec:intro"
+          },
+          "region": "body",
+          "depth": 1,
+          "counters": {
+            "section1": 1,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "paletteKey": "heading",
+          "number": "1",
+          "label": {
+            "placement": "before",
+            "runs": [
+              {
+                "text": "1  "
+              }
+            ],
+            "text": "1  ",
+            "includesTitle": false
+          },
+          "text": [
+            {
+              "text": "Introduction"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_intro",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "body",
+              "depth": 1,
+              "counters": {
+                "section1": 1,
+                "section2": 0,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "This document presents the design. The architecture is in "
+                },
+                {
+                  "type": "ref",
+                  "target": "sec:arch",
+                  "targetId": "blk_arch",
+                  "runs": [
+                    {
+                      "text": "Section 2.1"
+                    }
+                  ],
+                  "resolvedLabel": "Section 2.1"
+                },
+                {
+                  "text": " and shown in "
+                },
+                {
+                  "type": "ref",
+                  "target": "fig:arch",
+                  "targetId": "blk_fig_arch",
+                  "runs": [
+                    {
+                      "text": "Figure 1"
+                    }
+                  ],
+                  "resolvedLabel": "Figure 1"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "blk_design",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "System Design"
+              }
+            ],
+            "numbered": true
+          },
+          "region": "body",
+          "depth": 1,
+          "counters": {
+            "section1": 2,
+            "section2": 0,
+            "figure": 0,
+            "table": 0
+          },
+          "paletteKey": "heading",
+          "number": "2",
+          "label": {
+            "placement": "before",
+            "runs": [
+              {
+                "text": "2  "
+              }
+            ],
+            "text": "2  ",
+            "includesTitle": false
+          },
+          "text": [
+            {
+              "text": "System Design"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_arch",
+              "type": "section",
+              "attrs": {
+                "title": [
+                  {
+                    "text": "Architecture"
+                  }
+                ],
+                "numbered": true,
+                "labelKey": "sec:arch"
+              },
+              "region": "body",
+              "depth": 2,
+              "counters": {
+                "section1": 2,
+                "section2": 1,
+                "figure": 0,
+                "table": 0
+              },
+              "paletteKey": "heading",
+              "number": "1",
+              "label": {
+                "placement": "before",
+                "runs": [
+                  {
+                    "text": "2.1  "
+                  }
+                ],
+                "text": "2.1  ",
+                "includesTitle": false
+              },
+              "text": [
+                {
+                  "text": "Architecture"
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 15,
+                "leading": 1.45,
+                "color": "#111111",
+                "bold": true,
+                "spaceBefore": 18,
+                "spaceAfter": 8,
+                "keepWithNext": true
+              },
+              "children": [
+                {
+                  "id": "blk_p_arch",
+                  "type": "paragraph",
+                  "attrs": {},
+                  "region": "body",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 1,
+                    "figure": 0,
+                    "table": 0
+                  },
+                  "paletteKey": "paragraph",
+                  "text": [
+                    {
+                      "text": "The platform follows a "
+                    },
+                    {
+                      "text": "modular, real-time architecture",
+                      "marks": [
+                        {
+                          "t": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "."
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 11,
+                    "leading": 1.45,
+                    "color": "#111111",
+                    "align": "justify",
+                    "spaceAfter": 0,
+                    "indentFirstLine": 18,
+                    "widows": 2,
+                    "orphans": 2
+                  }
+                },
+                {
+                  "id": "blk_fig_arch",
+                  "type": "figure",
+                  "attrs": {
+                    "assetId": "ast_arch",
+                    "title": [
+                      {
+                        "text": "High-level "
+                      },
+                      {
+                        "text": "architecture",
+                        "marks": [
+                          {
+                            "t": "italic"
+                          }
+                        ]
+                      }
+                    ],
+                    "alt": "Clients, collaboration service, renderer, storage",
+                    "numbered": true,
+                    "labelKey": "fig:arch"
+                  },
+                  "region": "body",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 1,
+                    "figure": 1,
+                    "table": 0
+                  },
+                  "paletteKey": "figure",
+                  "number": "1",
+                  "label": {
+                    "placement": "below",
+                    "runs": [
+                      {
+                        "text": "Figure 1",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": High-level "
+                      },
+                      {
+                        "text": "architecture",
+                        "marks": [
+                          {
+                            "t": "italic"
+                          }
+                        ]
+                      }
+                    ],
+                    "text": "Figure 1: High-level architecture",
+                    "includesTitle": true
+                  },
+                  "text": [
+                    {
+                      "text": "High-level "
+                    },
+                    {
+                      "text": "architecture",
+                      "marks": [
+                        {
+                          "t": "italic"
+                        }
+                      ]
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  }
+                }
+              ]
+            },
+            {
+              "id": "blk_components",
+              "type": "section",
+              "attrs": {
+                "title": [
+                  {
+                    "text": "Key Components"
+                  }
+                ],
+                "numbered": true
+              },
+              "region": "body",
+              "depth": 2,
+              "counters": {
+                "section1": 2,
+                "section2": 2,
+                "figure": 1,
+                "table": 0
+              },
+              "paletteKey": "heading",
+              "number": "2",
+              "label": {
+                "placement": "before",
+                "runs": [
+                  {
+                    "text": "2.2  "
+                  }
+                ],
+                "text": "2.2  ",
+                "includesTitle": false
+              },
+              "text": [
+                {
+                  "text": "Key Components"
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 15,
+                "leading": 1.45,
+                "color": "#111111",
+                "bold": true,
+                "spaceBefore": 18,
+                "spaceAfter": 8,
+                "keepWithNext": true
+              },
+              "children": [
+                {
+                  "id": "blk_tbl_comp",
+                  "type": "table",
+                  "attrs": {
+                    "title": [
+                      {
+                        "text": "Components"
+                      }
+                    ],
+                    "numbered": true,
+                    "labelKey": "tbl:comp",
+                    "header": "firstRow",
+                    "columns": 2
+                  },
+                  "region": "body",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 2,
+                    "figure": 1,
+                    "table": 1
+                  },
+                  "paletteKey": "table",
+                  "number": "1",
+                  "label": {
+                    "placement": "above",
+                    "runs": [
+                      {
+                        "text": "Table 1",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": Components"
+                      }
+                    ],
+                    "text": "Table 1: Components",
+                    "includesTitle": true
+                  },
+                  "text": [
+                    {
+                      "text": "Components"
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  },
+                  "frameStyle": {
+                    "width": 100,
+                    "spaceBefore": 6,
+                    "spaceAfter": 12,
+                    "borderTop": {
+                      "width": 0.75
+                    },
+                    "borderBottom": {
+                      "width": 0.75
+                    }
+                  },
+                  "children": []
+                },
+                {
+                  "id": "blk_fig_unnumbered",
+                  "type": "figure",
+                  "attrs": {
+                    "assetId": "ast_logo",
+                    "title": [
+                      {
+                        "text": "Logo"
+                      }
+                    ],
+                    "alt": "Logo",
+                    "numbered": false
+                  },
+                  "region": "body",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 2,
+                    "figure": 1,
+                    "table": 1
+                  },
+                  "paletteKey": "figure",
+                  "text": [
+                    {
+                      "text": "Logo"
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  }
+                },
+                {
+                  "id": "blk_fig_second",
+                  "type": "figure",
+                  "attrs": {
+                    "assetId": "ast_flow",
+                    "title": [
+                      {
+                        "text": "Data flow"
+                      }
+                    ],
+                    "alt": "Data flow",
+                    "numbered": true
+                  },
+                  "region": "body",
+                  "depth": 2,
+                  "counters": {
+                    "section1": 2,
+                    "section2": 2,
+                    "figure": 2,
+                    "table": 1
+                  },
+                  "paletteKey": "figure",
+                  "number": "2",
+                  "label": {
+                    "placement": "below",
+                    "runs": [
+                      {
+                        "text": "Figure 2",
+                        "style": {
+                          "bold": true
+                        }
+                      },
+                      {
+                        "text": ": Data flow"
+                      }
+                    ],
+                    "text": "Figure 2: Data flow",
+                    "includesTitle": true
+                  },
+                  "text": [
+                    {
+                      "text": "Data flow"
+                    }
+                  ],
+                  "style": {
+                    "font": "Source Serif 4",
+                    "size": 9.5,
+                    "leading": 1.3,
+                    "color": "#111111",
+                    "align": "center",
+                    "spaceBefore": 6
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "decimal",
+        "start": 1,
+        "startFrom": "template"
+      },
+      "breakBefore": "page"
+    },
+    {
+      "id": "back",
+      "label": "Back matter",
+      "kind": "content",
+      "role": "back",
+      "blocks": [
+        {
+          "id": "blk_ack",
+          "type": "section",
+          "attrs": {
+            "title": [
+              {
+                "text": "Acknowledgements"
+              }
+            ],
+            "numbered": false
+          },
+          "region": "back",
+          "depth": 1,
+          "counters": {
+            "section1": 2,
+            "section2": 2,
+            "figure": 2,
+            "table": 1
+          },
+          "paletteKey": "heading",
+          "text": [
+            {
+              "text": "Acknowledgements"
+            }
+          ],
+          "style": {
+            "font": "Source Serif 4",
+            "size": 22,
+            "leading": 1.45,
+            "color": "#111111",
+            "bold": true,
+            "spaceBefore": 0,
+            "spaceAfter": 18,
+            "keepWithNext": true
+          },
+          "children": [
+            {
+              "id": "blk_p_ack",
+              "type": "paragraph",
+              "attrs": {},
+              "region": "back",
+              "depth": 1,
+              "counters": {
+                "section1": 2,
+                "section2": 2,
+                "figure": 2,
+                "table": 1
+              },
+              "paletteKey": "paragraph",
+              "text": [
+                {
+                  "text": "See "
+                },
+                {
+                  "type": "ref",
+                  "target": "tbl:comp",
+                  "targetId": "blk_tbl_comp",
+                  "runs": [
+                    {
+                      "text": "1"
+                    }
+                  ],
+                  "resolvedLabel": "1"
+                }
+              ],
+              "style": {
+                "font": "Source Serif 4",
+                "size": 11,
+                "leading": 1.45,
+                "color": "#111111",
+                "align": "justify",
+                "spaceAfter": 0,
+                "indentFirstLine": 18,
+                "widows": 2,
+                "orphans": 2
+              }
+            }
+          ]
+        }
+      ],
+      "pageNumbering": {
+        "numeral": "decimal",
+        "start": "continue",
+        "startFrom": "template"
+      },
+      "breakBefore": "page"
+    }
+  ],
+  "generated": [],
+  "fields": {
+    "title": [
+      {
+        "text": "System Design Report"
+      }
+    ],
+    "author": "Team Platform"
+  },
+  "diagnostics": [],
+  "pageRefsPending": []
+}

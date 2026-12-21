@@ -1,0 +1,11 @@
+{
+  "name": "@block-editor/doc-model",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "build": "tsc", "test": "vitest run", "test:coverage": "vitest run --coverage" },
+  "dependencies": { "zod": "^3" },
+  "devDependencies": { "typescript": "^5", "@types/node": "^25", "vitest": "^4.0.18", "@vitest/coverage-v8": "^4.0.18" }
+}

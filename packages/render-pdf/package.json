@@ -1,0 +1,41 @@
+{
+  "name": "@block-editor/render-pdf",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --jsx=automatic --outfile=dist/index.mjs --external:puppeteer --external:pagedjs --external:react --external:react-dom --log-level=warning",
+    "dev": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --jsx=automatic --outfile=dist/index.mjs --external:puppeteer --external:pagedjs --external:react --external:react-dom --log-level=warning --watch=forever",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@block-editor/render-dom": "workspace:*",
+    "@block-editor/resolver": "workspace:*",
+    "pagedjs": "0.4.3",
+    "puppeteer": "^23",
+    "react": "^19",
+    "react-dom": "^19",
+    "@block-editor/fonts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^25",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^4.0.18",
+    "esbuild": "0.27.4",
+    "typescript": "^5",
+    "vitest": "^4.0.18",
+    "@block-editor/template": "workspace:*",
+    "@block-editor/doc-model": "workspace:*"
+  }
+}

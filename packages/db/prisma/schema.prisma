@@ -29,6 +29,7 @@ model User {
   documentMembers      DocumentMember[]
   snapshotsCreated     Snapshot[]            @relation("SnapshotCreatedBy")
   templatesCreated     Template[]            @relation("TemplateCreatedBy")
+  assetsCreated        Asset[]               @relation("AssetCreatedBy")
   auditLogs            AuditLog[]
 
   @@map("users")
@@ -50,6 +51,7 @@ model Workspace {
   invites           Invite[]
   documents         Document[]
   templates         Template[]
+  assets            Asset[]
   auditLogs         AuditLog[]
   roles             Role[]                 @relation("WorkspaceRoles")
 
@@ -189,23 +191,40 @@ enum DocumentStatus {
 }
 
 model Document {
-  id          String         @id @default(cuid())
-  workspaceId String         @map("workspace_id")
-  title       String
-  createdById String         @map("created_by")
-  status      DocumentStatus @default(DRAFT)
-  isPublic    Boolean        @default(true) @map("is_public")
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
+  id              String         @id @default(cuid())
+  workspaceId     String         @map("workspace_id")
+  title           String
+  createdById     String         @map("created_by")
+  status          DocumentStatus @default(DRAFT)
+  isPublic        Boolean        @default(true) @map("is_public")
+  templateId      String         @map("template_id")
+  templateVersion Int            @map("template_version")
+  fieldValues     Json           @default("{}") @map("field_values")
+  contentVersion  BigInt         @default(0) @map("content_version")
+  schemaVersion   Int            @default(1) @map("schema_version")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
 
-  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy User             @relation("DocumentCreatedBy", fields: [createdById], references: [id])
-  members   DocumentMember[]
-  blocklist DocumentBlocklist[]
-  snapshots Snapshot[]
-  variables DocumentVariable[]
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User                @relation("DocumentCreatedBy", fields: [createdById], references: [id])
+  template   TemplateVersion     @relation(fields: [templateId, templateVersion], references: [templateId, version])
+  checkpoint DocumentCheckpoint?
+  members    DocumentMember[]
+  blocklist  DocumentBlocklist[]
+  snapshots  Snapshot[]
 
   @@map("documents")
+}
+
+model DocumentCheckpoint {
+  documentId  String   @id @map("document_id")
+  contentJson Json     @map("content_json")
+  contentHash String   @map("content_hash")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_checkpoints")
 }
 
 model DocumentMember {
@@ -239,18 +258,50 @@ model DocumentBlocklist {
 }
 
 model Snapshot {
-  id           String   @id @default(cuid())
-  documentId   String   @map("document_id")
-  name         String
-  description  String?
-  createdById  String   @map("created_by")
-  lexicalState Json     @map("lexical_state")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id              String   @id @default(cuid())
+  documentId      String   @map("document_id")
+  name            String
+  description     String?
+  createdById     String   @map("created_by")
+  contentJson     Json     @map("content_json")
+  contentHash     String   @map("content_hash")
+  contentVersion  BigInt   @map("content_version")
+  templateId      String   @map("template_id")
+  templateVersion Int      @map("template_version")
+  templateHash    String   @map("template_hash")
+  fieldValues     Json     @map("field_values")
+  resolverVersion String   @map("resolver_version")
+  /// The macros registered when the snapshot was made (sorted names).
+  macroSet        String[] @default([]) @map("macro_set")
+  resolvedHash    String?  @map("resolved_hash")
+  createdAt       DateTime @default(now()) @map("created_at")
 
-  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  createdBy User     @relation("SnapshotCreatedBy", fields: [createdById], references: [id])
+  document  Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy User             @relation("SnapshotCreatedBy", fields: [createdById], references: [id])
+  template  TemplateVersion  @relation(fields: [templateId, templateVersion], references: [templateId, version])
+  artifacts SnapshotArtifact[]
 
   @@map("snapshots")
+}
+
+enum ArtifactKind {
+  PDF
+}
+
+model SnapshotArtifact {
+  id            String       @id @default(cuid())
+  snapshotId    String       @map("snapshot_id")
+  kind          ArtifactKind
+  storageKey    String       @map("storage_key")
+  sha256        String
+  bytes         BigInt
+  pageCount     Int?         @map("page_count")
+  engineVersion String       @map("engine_version")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  snapshot Snapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@map("snapshot_artifacts")
 }
 
 model DocumentUpdate {
@@ -266,53 +317,67 @@ model DocumentUpdate {
   @@map("document_updates")
 }
 
-enum TemplateVariableType {
-  STATIC
-  COMPUTED
-}
-
 model Template {
   id          String   @id @default(cuid())
-  workspaceId String   @map("workspace_id")
+  workspaceId String?  @map("workspace_id")
+  slug        String
   name        String
   description String?
-  schema      Json
   createdById String   @map("created_by")
-  isSystem    Boolean  @default(false) @map("is_system")
   createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy User               @relation("TemplateCreatedBy", fields: [createdById], references: [id])
-  variables TemplateVariable[]
+  workspace Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User              @relation("TemplateCreatedBy", fields: [createdById], references: [id])
+  versions  TemplateVersion[]
 
+  @@unique([workspaceId, slug])
   @@map("templates")
 }
 
-model TemplateVariable {
-  id           String               @id @default(cuid())
-  templateId   String               @map("template_id")
-  name         String
-  type         TemplateVariableType
-  defaultValue String?              @map("default_value")
-  description  String?
-
-  template Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
-
-  @@unique([templateId, name])
-  @@map("template_variables")
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+  DEPRECATED
 }
 
-model DocumentVariable {
-  id           String @id @default(cuid())
-  documentId   String @map("document_id")
-  variableName String @map("variable_name")
-  value        String
+model TemplateVersion {
+  templateId     String         @map("template_id")
+  version        Int
+  status         TemplateStatus @default(DRAFT)
+  spec           Json
+  flatSpec       Json           @map("flat_spec")
+  specHash       String         @map("spec_hash")
+  extendsId      String?        @map("extends_id")
+  extendsVersion Int?           @map("extends_version")
+  publishedAt    DateTime?      @map("published_at")
+  createdById    String         @map("created_by")
+  createdAt      DateTime       @default(now()) @map("created_at")
 
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  template  Template   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  documents Document[]
+  snapshots Snapshot[]
 
-  @@unique([documentId, variableName])
-  @@map("document_variables")
+  @@id([templateId, version])
+  @@map("template_versions")
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  storageKey  String   @map("storage_key")
+  mime        String
+  bytes       BigInt
+  width       Int?
+  height      Int?
+  sha256      String
+  createdById String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("AssetCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([workspaceId, sha256])
+  @@map("assets")
 }
 
 model AuditLog {
