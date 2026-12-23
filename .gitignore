@@ -47,3 +47,5 @@ yjs-wss-db/
 
 .turbo
 .next
+# uploaded assets (dev storage)
+.data/

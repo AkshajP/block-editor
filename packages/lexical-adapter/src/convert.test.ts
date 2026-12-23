@@ -62,7 +62,7 @@ const DOC: Block[] = [
       p("blk_p2"),
       section("blk_s111", "Detail", [p("blk_p3")]),
     ], { labelKey: "sec:bg" }),
-    section("blk_s12", "Scope", [], { numbered: false, variant: "short" }),
+    section("blk_s12", "Scope", [], { numbered: false }),
   ]),
   section("blk_s2", "Design", [
     list("blk_l1", false, [
@@ -176,6 +176,11 @@ describe("editing in Lexical", () => {
     const meta = { id: "blk_a", attrs: {} };
     const out = lexicalToContent(state([para("one", meta), para("copy", meta)]), ids());
     expect(out.map((b) => b.id)).toEqual(["blk_a", "blk_new0"]);
+  });
+
+  it("stores no variant on sections (their type comes from their level)", () => {
+    const out = lexicalToContent(state([heading("h1", "Intro", { id: "blk_c", attrs: { numbered: true, variant: "chapter" } })]), ids());
+    expect(out[0].attrs).toEqual({ numbered: true, title: [{ text: "Intro" }] });
   });
 
   it("nests by heading level, even when a level is skipped", () => {

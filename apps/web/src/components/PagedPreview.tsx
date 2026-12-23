@@ -4,9 +4,12 @@ import { createIframeLayout, paginate } from "@block-editor/render-dom/paged";
 import type { Diagnostic, ResolveResult } from "@block-editor/resolver";
 import { type RefObject, useEffect, useImperativeHandle, useRef } from "react";
 
+import { assetUrl } from "@/lib/assetClient";
+
 const ASSETS = {
   polyfillSrc: "/vendor/paged.polyfill.js",
   fontUrl: (file: string) => `/vendor/fonts/${file}`,
+  assetUrl,
 };
 
 function applyZoom(iframe: HTMLIFrameElement | null, zoom: number) {

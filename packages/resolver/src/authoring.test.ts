@@ -15,8 +15,9 @@ const FIELDS = {
   submittedOn: "2026-04-02",
 };
 
+/** A top-level section in the thesis body: a Chapter by its level. */
 const chapter = (id: string, title: unknown[], children: Block[] = []): Block =>
-  ({ id, type: "section", attrs: { title, numbered: true, variant: "chapter" }, children }) as Block;
+  ({ id, type: "section", attrs: { title, numbered: true }, children }) as Block;
 const heading = (id: string, title: string, children: Block[] = []): Block =>
   ({ id, type: "section", attrs: { title: [{ text: title }], numbered: true }, children }) as Block;
 const figure = (id: string, title: unknown[], alt: string): Block =>
@@ -86,6 +87,33 @@ describe("authoring — thesis template", () => {
     const r = resolve(doc([chapter("blk_c", [{ text: "X" }], [p])]), FIELDS, THESIS);
     expect(blocks(r, "main")[0].children![0].text).toEqual([{ text: "x", marks: [{ t: "underline" }] }]);
     expect(r.diagnostics).toEqual([]);
+  });
+});
+
+describe("section types come from levels", () => {
+  it("a section's level decides its type, whatever the content stores", () => {
+    const stray = { ...heading("blk_stray", "Stray"), attrs: { title: [{ text: "Stray" }], numbered: true, variant: "sidebar" } } as Block;
+    const r = resolve(
+      doc([chapter("blk_c1", [{ text: "One" }], [heading("blk_h", "Sub", [heading("blk_hh", "Subsub")])]), stray]),
+      FIELDS,
+      THESIS
+    );
+    const [c1, s] = blocks(r, "main");
+    // A top-level section in the body is a Chapter, so there's no bare
+    // top-level heading to number alongside the chapters.
+    expect([s.paletteKey, s.variant, s.label?.text]).toEqual(["chapter", "chapter", "Chapter 2"]);
+    expect(c1.children![0].paletteKey).toBe("heading");
+    expect(c1.children![0].label?.text.trim()).toBe("1.1");
+    expect(c1.children![0].variant).toBeUndefined();
+    expect(c1.children![0].children![0].paletteKey).toBe("heading");
+    expect(codes(r.diagnostics)).toEqual([]);
+  });
+
+  it("a top-level section elsewhere takes that region's levels (plain in prelims)", () => {
+    const content: ContentDoc = { schemaVersion: 1, regions: { prelims: { blocks: [heading("blk_a", "Preface")], role: "front" } } };
+    const [a] = blocks(resolve(content, FIELDS, THESIS), "prelims");
+    expect(a.paletteKey).toBe("heading");
+    expect(a.variant).toBeUndefined();
   });
 });
 

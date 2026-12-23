@@ -340,10 +340,13 @@ export function lexicalToContent(state: SerializedEditorState, newId: NewId): Bl
       case "heading": {
         const level = headingDepth(node);
         while (open.length && open[open.length - 1].level >= level) open.pop();
+        // A section's variant comes from its level (the template's
+        // `levels`), so none is stored.
+        const { variant: _variant, ...attrs } = meta?.attrs ?? {};
         const section = {
           id: ids.take(meta?.id),
           type: "section",
-          attrs: { numbered: true, ...(meta?.attrs ?? {}), title: nodesToInlines((node as SerializedElement).children) },
+          attrs: { numbered: true, ...attrs, title: nodesToInlines((node as SerializedElement).children) },
           children: [] as Block[],
         };
         append(section as unknown as Block);

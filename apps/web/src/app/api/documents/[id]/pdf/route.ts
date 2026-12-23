@@ -7,6 +7,7 @@ import { resolve } from "@block-editor/resolver";
 import type { TemplateSpec } from "@block-editor/template";
 import { NextResponse } from "next/server";
 
+import { assetLoader } from "@/lib/assets";
 import { loadRenderPdf, pdfErrorResponse } from "@/lib/renderPdf";
 
 async function resolveActorAndDoc(
@@ -74,7 +75,7 @@ export async function POST(
   // persistence happens via POST /snapshots.
   let bytes: Uint8Array;
   try {
-    ({ bytes } = await renderToPdf(resolveResult));
+    ({ bytes } = await renderToPdf(resolveResult, { loadAsset: assetLoader(document.workspaceId) }));
   } catch (error) {
     return pdfErrorResponse(error);
   }

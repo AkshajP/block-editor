@@ -4,9 +4,10 @@ import { ALLOWED_CHILDREN } from "@block-editor/doc-model";
 import { getMacro, listMacros } from "@block-editor/macros";
 import type { GeneratedEntrySpec, GeneratedSpec, PageSetup, RegionSpec, RunningSlotsSpec, SkeletonEntry, TemplateLineSpec, TemplateSpec } from "@block-editor/template";
 import { ArrowDown, ArrowUp, FileText, LayoutTemplate, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { assetUrl, IMAGE_ACCEPT, uploadAsset } from "@/lib/assetClient";
 import { cn } from "@/lib/utils";
 
 import { useStudio } from "./context";
@@ -14,6 +15,7 @@ import { Chips, Empty, Field, Group, ItemList, JsonInput, NumberInput, RunsEdito
 import { ItemHeader, OverridesTable } from "./inheritance";
 import { freshKey, issuesFor, originOf } from "./model";
 import { ColorInput, NUMERALS, patch } from "./records";
+import { WatermarkEditor, WatermarkSections } from "./watermark";
 
 const REGION_ID = /^[a-z][A-Za-z0-9_-]*$/;
 
@@ -90,6 +92,11 @@ export function PageSection() {
           ))}
         </div>
       </div>
+      <div className="border-t p-5">
+        <Group title="Watermarks">
+          <WatermarkSections />
+        </Group>
+      </div>
     </div>
   );
 }
@@ -98,7 +105,7 @@ export function PageSection() {
 // Regions
 // ---------------------------------------------------------------------------
 
-type RegionTab = "general" | "lines" | "numbering" | "running" | "border";
+type RegionTab = "general" | "lines" | "numbering" | "running" | "border" | "watermark";
 
 export function RegionsSection() {
   const { own, flat, parentFlat, readOnly, setOwn, issues, focus } = useStudio();
@@ -140,6 +147,7 @@ export function RegionsSection() {
     { id: "numbering", label: "Numbering" },
     { id: "running", label: "Header & Footer", dot: !!(region?.header || region?.footer) },
     { id: "border", label: "Border", dot: !!region?.border },
+    { id: "watermark", label: "Watermark", dot: region?.watermark !== undefined },
   ];
 
   return (
@@ -206,11 +214,16 @@ export function RegionsSection() {
                   </>
                 )}
                 {tab === "border" && <RegionBorder region={region} update={update} readOnly={readOnly} />}
+                {tab === "watermark" && (
+                  <Group title="Watermark">
+                    <WatermarkEditor scope={region.id} />
+                  </Group>
+                )}
                 {parentRegion && (
                   <OverridesTable
                     parent={parentRegion as unknown as Record<string, unknown>}
                     effective={region as unknown as Record<string, unknown>}
-                    labels={{ pageNumbering: "Page numbering", topLevel: "Top-level blocks", startOnPage: "Start of region" }}
+                    labels={{ pageNumbering: "Page numbering", topLevel: "Top-level blocks", levels: "Section levels", startOnPage: "Start of region" }}
                     readOnly={readOnly}
                     onReset={(k) => update({ ...region, [k]: (parentRegion as unknown as Record<string, unknown>)[k] } as RegionSpec)}
                   />
@@ -231,6 +244,10 @@ interface RegionProps {
 }
 
 function RegionGeneral({ region, update, rename, readOnly }: RegionProps & { rename: (to: string) => void }) {
+  const { flat } = useStudio();
+  const sectionEntries = Object.entries(flat.authoring?.palette ?? {})
+    .filter(([, entry]) => entry?.base === "section")
+    .map(([key]) => key);
   return (
     <div className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
       <Field label="Region ID" required hint="Content stores blocks under this id; renaming moves references with it">
@@ -247,7 +264,7 @@ function RegionGeneral({ region, update, rename, readOnly }: RegionProps & { ren
             { value: "template", label: "Template" },
           ]}
           disabled={readOnly}
-          onChange={(kind) => kind && update(kind === "template" ? { ...patch(region, "topLevel", undefined), kind, lines: region.lines?.length ? region.lines : [{ runs: [{ field: "title" }] }] } : { ...region, kind })}
+          onChange={(kind) => kind && update(kind === "template" ? { ...patch(patch(region, "topLevel", undefined), "levels", undefined), kind, lines: region.lines?.length ? region.lines : [{ runs: [{ field: "title" }] }] } : { ...region, kind })}
         />
       </Field>
       <Field label="Role" hint="Content moves between templates by role">
@@ -269,12 +286,50 @@ function RegionGeneral({ region, update, rename, readOnly }: RegionProps & { ren
           <Chips values={region.topLevel ?? []} options={ALLOWED_CHILDREN.region} disabled={readOnly} placeholder="All allowed" onChange={(t) => update(patch(region, "topLevel", t.length ? t : undefined))} />
         </Field>
       )}
+      {region.kind === "content" && (
+        <Field
+          label="Section levels"
+          hint="What a heading is at each level, in order from level 1 (e.g. Chapter). Deeper levels are plain headings."
+          className="col-span-2"
+        >
+          <Chips
+            values={region.levels ?? []}
+            options={sectionEntries}
+            disabled={readOnly}
+            placeholder="All plain headings"
+            onChange={(l) => update(patch(region, "levels", l.length ? l : undefined))}
+          />
+        </Field>
+      )}
     </div>
   );
 }
 
 function RegionLines({ region, update, readOnly }: RegionProps) {
-  const { names } = useStudio();
+  const { names, assetOwner } = useStudio();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const target = useRef<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pickImage = (index: number | null) => {
+    target.current = index;
+    fileInput.current?.click();
+  };
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const assetId = await uploadAsset(file, assetOwner);
+      const i = target.current;
+      if (i === null) setLines([...lines, { image: { assetId, width: 30 } }]);
+      else setLines(lines.map((l, j) => (j === i && "image" in l ? { ...l, image: { ...l.image, assetId } } : l)));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const lines = region.lines ?? [];
   const setLines = (next: TemplateLineSpec[]) => update(patch(region, "lines", next.length ? next : undefined));
   const setLine = (i: number, line: TemplateLineSpec) => setLines(lines.map((l, j) => (j === i ? line : l)));
@@ -290,15 +345,34 @@ function RegionLines({ region, update, readOnly }: RegionProps) {
             <SmallButton onClick={() => setLines([...lines, { fieldTable: { fields: names.fields.slice(0, 1) } }])}>
               <Plus className="size-3" /> Field table
             </SmallButton>
+            <SmallButton onClick={() => pickImage(null)}>
+              <Plus className="size-3" /> {busy ? "Uploading…" : "Image"}
+            </SmallButton>
           </span>
         )
       }
     >
+      <input
+        ref={fileInput}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        className="hidden"
+        data-line-image-upload=""
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {error && (
+        <p className="text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      )}
       {lines.length === 0 && <p className="text-sm text-neutral-500">No template lines.</p>}
       {lines.map((line, i) => (
         <div key={i} className="flex flex-col gap-2 rounded-lg border p-3" data-line={i}>
           <div className="flex items-center gap-2 text-xs text-neutral-500">
-            <span className="font-medium text-neutral-700">{"runs" in line ? "Text line" : "Field table"}</span>
+            <span className="font-medium text-neutral-700">{"runs" in line ? "Text line" : "image" in line ? "Image" : "Field table"}</span>
             <Select className="ml-auto h-7 w-40 text-xs" value={line.style} placeholder="(no style)" options={names.styles} disabled={readOnly} aria-label="Line style" onChange={(s) => setLine(i, patch(line, "style", s))} />
             {!readOnly && (
               <>
@@ -316,6 +390,22 @@ function RegionLines({ region, update, readOnly }: RegionProps) {
           </div>
           {"runs" in line ? (
             <RunsEditor runs={line.runs} names={names} allowCounters={false} disabled={readOnly} onChange={(runs) => setLine(i, { ...line, runs })} />
+          ) : "image" in line ? (
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-20 items-center justify-center overflow-hidden rounded border bg-neutral-50">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {assetUrl(line.image.assetId) ? <img src={assetUrl(line.image.assetId)} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[10px] text-neutral-400">no preview</span>}
+              </div>
+              {!readOnly && (
+                <SmallButton onClick={() => pickImage(i)}>{busy ? "Uploading…" : "Replace"}</SmallButton>
+              )}
+              <label className="flex items-center gap-2 text-xs text-neutral-600">
+                Width
+                <input type="range" min={5} max={100} value={line.image.width ?? 30} disabled={readOnly} onChange={(e) => setLine(i, { ...line, image: { ...line.image, width: Number(e.target.value) } })} aria-label="Image width" />
+                {line.image.width ?? 30}% of the text width
+              </label>
+              <span className="text-xs text-neutral-500">Its line style aligns and spaces it.</span>
+            </div>
           ) : (
             <div className="grid grid-cols-3 gap-3">
               <Field label="Fields (one row each)" className="col-span-3">

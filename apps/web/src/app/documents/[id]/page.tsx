@@ -41,6 +41,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       persist={{ documentId: id, contentVersion: document.contentVersion.toString() }}
       template={{ templateId: document.templateId, version: document.templateVersion, name: templateVersion.template.name }}
       canChangeTemplate={TemplatePolicy.canApply(permissions)}
+      canRename={DocumentPolicy.canRename(user, permissions, document)}
     />
   );
 }

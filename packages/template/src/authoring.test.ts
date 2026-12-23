@@ -33,14 +33,14 @@ describe("palette", () => {
 
   it("core/base offers the basic blocks and publishes cleanly", () => {
     expect(paletteOf(CORE_BASE)!.map((p) => p.entry.label)).toEqual([
-      "Text", "Heading", "List", "Image", "Table", "Code", "Quote", "Equation",
+      "Text", "Heading", "List", "Image", "Table", "Table (boxed)", "Code", "Quote", "Equation",
     ]);
     expect(validateTemplateForPublish(CORE_BASE)).toEqual({ valid: true, errors: [] });
   });
 
   it("thesis adds Chapter, requires image captions, and removes Code", () => {
     const palette = paletteOf(thesis)!;
-    expect(palette.map((p) => p.key)).toEqual(["paragraph", "heading", "list", "figure", "table", "quote", "equation", "chapter"]);
+    expect(palette.map((p) => p.key)).toEqual(["paragraph", "heading", "list", "figure", "table", "tableBoxed", "quote", "equation", "chapter"]);
     expect(palette.find((p) => p.key === "figure")!.entry.require).toEqual(["title", "alt"]);
     expect(validateTemplateForPublish(thesis)).toEqual({ valid: true, errors: [] });
   });
@@ -65,18 +65,18 @@ describe("createBlock", () => {
     }
   });
 
-  it("builds a compound chapter: variant, defaults, and initial children", () => {
+  it("builds a compound chapter: defaults and initial children, but no variant (a section's comes from its level)", () => {
     expect(createBlock(thesis, "chapter", ids())).toEqual({
       id: "blk_0",
       type: "section",
-      attrs: { title: [], numbered: true, variant: "chapter" },
+      attrs: { title: [], numbered: true },
       children: [{ id: "blk_1", type: "paragraph", attrs: {}, text: [] }],
     });
   });
 
   it("gives lists, tables, and quotes their intrinsic structure", () => {
     const table = createBlock(CORE_BASE, "table", ids()) as Extract<Block, { type: "table" }>;
-    expect(table.children).toHaveLength(1);
+    expect(table.children).toHaveLength(3);
     expect((table.children[0] as { children: Block[] }).children).toHaveLength(2);
     const list = createBlock(CORE_BASE, "list", ids()) as Extract<Block, { type: "list" }>;
     expect(list.children[0].type).toBe("listItem");

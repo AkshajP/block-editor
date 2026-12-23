@@ -12,6 +12,7 @@ import { resolve, RESOLVER_VERSION } from "@block-editor/resolver";
 import type { TemplateSpec } from "@block-editor/template";
 import { NextResponse } from "next/server";
 
+import { assetLoader, storageErrorResponse } from "@/lib/assets";
 import { loadRenderPdf, pdfErrorResponse } from "@/lib/renderPdf";
 import { macroSet } from "@/lib/templates";
 
@@ -124,12 +125,18 @@ export async function POST(
   const { renderToPdf } = await loadRenderPdf();
   let rendered: Awaited<ReturnType<typeof renderToPdf>>;
   try {
-    rendered = await renderToPdf(resolveResult);
+    rendered = await renderToPdf(resolveResult, { loadAsset: assetLoader(document.workspaceId) });
   } catch (error) {
     return pdfErrorResponse(error);
   }
   const { bytes, engineVersion, map } = rendered;
-  const { storageKey, sha256 } = await storePdf(bytes);
+  let stored: Awaited<ReturnType<typeof storePdf>>;
+  try {
+    stored = await storePdf(bytes);
+  } catch (error) {
+    return storageErrorResponse(error);
+  }
+  const { storageKey, sha256 } = stored;
 
   const snapshot = await prisma.$transaction(async (tx) => {
     const created = await tx.snapshot.create({

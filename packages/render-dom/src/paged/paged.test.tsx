@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolve, type PageLayout, type ResolveResult } from "@block-editor/resolver";
 import { flattenTemplate, CORE_BASE, REPORT_V1 } from "@block-editor/template";
 import type { ContentDoc } from "@block-editor/doc-model";
-import { paginate, pagedCss, renderPagedHtml, usedFonts } from "./index";
+import { paginate, pagedCss, renderPagedHtml, usedAssets, usedFonts } from "./index";
 import { styleToCss } from "../styleToCss";
 
 const parent = (id: string, v: number) => (id === "core-base" && v === 1 ? CORE_BASE : null);
@@ -149,6 +149,8 @@ describe("renderPagedHtml", () => {
       else if (value && typeof value === "object") {
         for (const [k, v] of Object.entries(value)) {
           if (/^(style|frameStyle|labelStyle|valueStyle)$/.test(k)) collect(v);
+          // Author-set column widths (relative, normalised by the resolver).
+          if (k === "colWidths" && Array.isArray(v)) v.forEach((w) => fromTemplate.add(`width:${w}%`));
           walk(v);
         }
       }
@@ -197,5 +199,68 @@ describe("paginate", () => {
     const plain = resolve(CONTENT, FIELDS, flattenTemplate({ ...REPORT_V1, generated: [] }, parent));
     const out = await paginate(plain, async () => layoutOf(0));
     expect(out.passes).toBe(1);
+  });
+});
+
+describe("images and watermarks", () => {
+  const withFigure: ContentDoc = {
+    schemaVersion: 1,
+    regions: {
+      ...CONTENT.regions,
+      end: {
+        blocks: [
+          { id: "blk_fig", type: "figure", attrs: { assetId: "ast_chart", title: [{ text: "Chart" }], alt: "A chart", numbered: true } },
+          { id: "blk_fig2", type: "figure", attrs: { assetId: "ast_pending", title: [], alt: "", numbered: true } },
+        ],
+      },
+    },
+  } as ContentDoc;
+  const marked = {
+    ...report,
+    styles: { ...report.styles, mark: { inherit: "base", size: 60, color: "#cc0000" } },
+    watermark: { items: [{ text: "DRAFT", style: "mark", rotate: -45 }] },
+    regions: report.regions.map((r) =>
+      r.id === "cover"
+        ? { ...r, watermark: null }
+        : r.id === "end"
+          ? { ...r, watermark: { items: [{ image: { assetId: "ast_logo", width: 40 }, opacity: 0.2 }, { text: "CONFIDENTIAL", style: "mark", position: "bottom-right" as const, offset: { x: -6, y: 4 }, layer: "front" as const }] } }
+          : r
+    ),
+  };
+  const result = resolve(withFigure, FIELDS, marked);
+  const assetUrl = (id: string) => (id === "ast_pending" ? undefined : `/api/assets/${id}`);
+  const out = renderPagedHtml(result, { polyfill: { src: "/p.js" }, fontUrl, assetUrl });
+
+  it("lists the assets a document shows", () => {
+    expect(usedAssets(result)).toEqual(["ast_chart", "ast_logo"]);
+  });
+
+  it("puts template image lines in the flow, aligned by the line's style", () => {
+    const withCrest = {
+      ...marked,
+      regions: marked.regions.map((r) => (r.id === "cover" ? { ...r, lines: [{ style: "coverTitle", image: { assetId: "ast_crest", width: 20 } }, { image: { assetId: "ast_pending" } }, ...(r.lines ?? [])] } : r)),
+    };
+    const html = renderPagedHtml(resolve(withFigure, FIELDS, withCrest), { polyfill: { src: "/p.js" }, fontUrl, assetUrl });
+    expect(html).toMatch(/<div data-region-line="0" style="[^"]*text-align:center[^"]*"><img data-line-image="" src="\/api\/assets\/ast_crest" alt="" style="width:20%"\/><\/div>/);
+    expect(html).toContain('<div data-region-line="1"><span data-line-image="" data-asset-missing="ast_pending" style="width:30%"></span></div>');
+    expect(usedAssets(resolve(withFigure, FIELDS, withCrest))).toContain("ast_crest");
+  });
+
+  it("renders figure images from the asset URL, and a placeholder before upload", () => {
+    expect(out).toContain('<img src="/api/assets/ast_chart" alt="A chart"/>');
+    expect(out).toContain('data-asset-missing="ast_pending"');
+  });
+
+  it("stamps a watermark template per region that has one, items in paint order", () => {
+    expect(out).not.toContain('data-watermark-for="cover"');
+    expect(out).toMatch(
+      /<template data-watermark-for="main"><div data-watermark="behind"><div data-watermark-item="" style="left:50%;top:50%;transform:translate\(-50%, -50%\) rotate\(-45deg\);opacity:0.15"><div style="[^"]*font-size:60pt[^"]*color:#cc0000[^"]*">DRAFT<\/div><\/div><\/div><\/template>/
+    );
+    // An image behind the text, and text in front, nudged from the bottom-right corner.
+    expect(out).toContain('<template data-watermark-for="end"><div data-watermark="behind"><div data-watermark-item="" style="left:50%;top:50%;transform:translate(-50%, -50%);opacity:0.2"><img src="/api/assets/ast_logo" alt="" style="width:238.11pt"/>');
+    expect(out).toContain('<div data-watermark="front"><div data-watermark-item="" style="left:100%;top:100%;transform:translate(calc(-100% + -6pt), calc(-100% + 4pt));opacity:0.15">');
+    const css = pagedCss(result);
+    expect(css).toContain('.pagedjs_page[data-page-region="prelims"]:not(.pagedjs_blank_page) .pagedjs_sheet { position: relative; z-index: 0; }');
+    expect(css).toContain("[data-watermark] { position: absolute; top: 72pt; right: 72pt; bottom: 72pt; left: 72pt; pointer-events: none; }");
   });
 });

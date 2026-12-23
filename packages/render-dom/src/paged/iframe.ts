@@ -22,7 +22,7 @@ export interface IframeLayout {
  */
 export function createIframeLayout(
   iframe: HTMLIFrameElement,
-  assets: { polyfillSrc: string; fontUrl: (file: string) => string }
+  assets: { polyfillSrc: string; fontUrl: (file: string) => string; assetUrl?: (assetId: string) => string | undefined }
 ): IframeLayout {
   let pass = 0;
   let stop = () => {};
@@ -44,6 +44,10 @@ export function createIframeLayout(
         // Paged.js resolves stylesheet url()s against the document's URL,
         // which for srcdoc is about:srcdoc; make font URLs absolute.
         fontUrl: (file) => new URL(assets.fontUrl(file), window.location.href).href,
+        assetUrl: (id) => {
+          const url = assets.assetUrl?.(id);
+          return url ? new URL(url, window.location.href).href : undefined;
+        },
         preview: true,
         token,
       });

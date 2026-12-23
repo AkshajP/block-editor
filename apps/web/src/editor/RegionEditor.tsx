@@ -74,6 +74,7 @@ export interface RegionEditorProps {
 export function RegionEditor(props: RegionEditorProps) {
   const { regionId, initialBlocks, spec, readOnly, diagnostics, index, onChange, onEditor, onFocus, onBlocked } = props;
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const place = useMemo(() => ({ spec, region: regionId }), [spec, regionId]);
   const initialConfig = useMemo(
     () => ({
       namespace: `region-${regionId}`,
@@ -102,11 +103,11 @@ export function RegionEditor(props: RegionEditorProps) {
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              className="min-h-24 px-8 py-2 outline-none [&_[data-diagnostic=error]]:bg-red-50 [&_[data-diagnostic=error]]:shadow-[inset_3px_0_0_#dc2626] [&_[data-diagnostic=warning]]:bg-amber-50 [&_[data-diagnostic=warning]]:shadow-[inset_3px_0_0_#d97706]"
+              className="min-h-24 py-2 pr-8 pl-12 outline-none [&_[data-diagnostic=error]]:bg-red-50 [&_[data-diagnostic=error]]:shadow-[inset_3px_0_0_#dc2626] [&_[data-diagnostic=warning]]:bg-amber-50 [&_[data-diagnostic=warning]]:shadow-[inset_3px_0_0_#d97706] [&_[data-block-selected]]:rounded-sm [&_[data-block-selected]]:bg-sky-50 [&_[data-block-selected]]:outline-2 [&_[data-block-selected]]:outline-offset-2 [&_[data-block-selected]]:outline-sky-300"
               aria-label={`${regionId} content`}
             />
           }
-          placeholder={<div className="pointer-events-none absolute left-8 top-3 text-neutral-400">Type, or press “/” to insert a block…</div>}
+          placeholder={<div className="pointer-events-none absolute left-12 top-3 text-neutral-400">Type, or press “/” to insert a block…</div>}
           ErrorBoundary={LexicalErrorBoundary}
         />
         <HistoryPlugin />
@@ -115,12 +116,12 @@ export function RegionEditor(props: RegionEditorProps) {
         <TabIndentationPlugin />
         <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
         <BlockIdsPlugin index={index} />
-        <MarkGuardPlugin spec={spec} />
-        <SkeletonGuardPlugin spec={spec} onBlocked={onBlocked} onRestored={handleChange} />
+        <MarkGuardPlugin place={place} />
+        <SkeletonGuardPlugin place={place} onBlocked={onBlocked} onRestored={handleChange} />
         <DiagnosticsPlugin diagnostics={diagnostics} index={index} />
         <EditorRefPlugin onReady={onReady} />
-        {!readOnly && <SlashMenuPlugin spec={spec} />}
-        {!readOnly && <DragHandlePlugin anchor={anchor} />}
+        {!readOnly && <SlashMenuPlugin place={place} />}
+        {!readOnly && <DragHandlePlugin anchor={anchor} place={place} />}
       </div>
     </LexicalComposer>
   );

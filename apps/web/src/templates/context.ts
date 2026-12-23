@@ -3,6 +3,8 @@
 import type { TemplateSpec } from "@block-editor/template";
 import { createContext, useContext } from "react";
 
+import type { AssetOwner } from "@/lib/assetClient";
+
 import type { Issue } from "./model";
 import type { FormLocation } from "./pick";
 
@@ -30,6 +32,8 @@ export interface StudioEnv {
   issues: Issue[];
   names: StudioNames;
   focus: StudioFocus | null;
+  /** Where image uploads go (null in the dev harness: kept in the page). */
+  assetOwner: AssetOwner;
 }
 
 export const StudioContext = createContext<StudioEnv | null>(null);

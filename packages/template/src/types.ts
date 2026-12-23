@@ -376,7 +376,8 @@ export interface PaletteEntry {
   /** The semantic block type this entry inserts. */
   base: InsertableType;
   /** Written to `attrs.variant`; selects `blocks["<base>#<variant>"]`.
-   * (base, variant) must be unique across the palette. */
+   * (base, variant) must be unique across the palette. Sections don't store
+   * it: a section's variant comes from its region's `levels`. */
   variant?: string;
   /** Semantic attr defaults for a new block, e.g. `{ numbered: true }`. */
   defaults?: Record<string, unknown>;
@@ -443,13 +444,77 @@ export interface PageBorderSpec {
   inset?: number;
 }
 
-/** A line of template-owned text (cover pages, declarations, title
- * blocks): runs, or a table of fields — one row per field, its label from
- * the field's `label`, its value as the field displays. `style` styles the
- * line, or the table's frame. */
+/** Where a watermark item sits on the text area (inside the page margins). */
+export const WATERMARK_POSITIONS = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"] as const;
+export type WatermarkPosition = (typeof WATERMARK_POSITIONS)[number];
+
+/** How one watermark item is placed and drawn. */
+export interface WatermarkPlacement {
+  /** Default "center". */
+  position?: WatermarkPosition;
+  /** Nudge from the position, pt (x right, y down). */
+  offset?: { x?: number; y?: number };
+  /** Degrees, clockwise; default 0. */
+  rotate?: number;
+  /** 0–1; default 0.15. */
+  opacity?: number;
+  /** Behind the text (default) or over it. */
+  layer?: "behind" | "front";
+}
+
+/** One piece of a watermark: text in a style, or an uploaded image whose
+ * `width` is a percentage of the page width (default 50). */
+export type WatermarkItem =
+  | (WatermarkPlacement & { text: string; style?: string })
+  | (WatermarkPlacement & { image: { assetId: string; width?: number } });
+
+/** A watermark stamped on every page: items painted in order, so a later
+ * item sits on top of an earlier one (e.g. text over a logo). */
+export interface WatermarkSpec {
+  items: WatermarkItem[];
+}
+
+const WatermarkPlacementShape = {
+  position: z.enum(WATERMARK_POSITIONS).optional(),
+  offset: z.object({ x: z.number().optional(), y: z.number().optional() }).strict().optional(),
+  rotate: z.number().min(-180).max(180).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  layer: z.enum(["behind", "front"]).optional(),
+};
+
+export const WatermarkItemSchema: z.ZodType<WatermarkItem> = z.union([
+  z.object({ ...WatermarkPlacementShape, text: z.string(), style: z.string().optional() }).strict(),
+  z
+    .object({
+      ...WatermarkPlacementShape,
+      image: z
+        .object({
+          assetId: z.string().regex(/^ast_/, "assetId must start with 'ast_'"),
+          width: z.number().gt(0).max(100).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
+
+export const WatermarkSpecSchema: z.ZodType<WatermarkSpec> = z.object({ items: z.array(WatermarkItemSchema) }).strict();
+
+/** A line of template-owned content (cover pages, declarations, title
+ * blocks): runs; a table of fields — one row per field, its label from the
+ * field's `label`, its value as the field displays; or an uploaded image
+ * (a logo, a crest). `style` styles the line (alignment and spacing for an
+ * image), or the table's frame. */
 export type TemplateLineSpec =
   | { style?: string; runs: LabelRun[] }
-  | { style?: string; fieldTable: FieldTableSpec };
+  | { style?: string; fieldTable: FieldTableSpec }
+  | { style?: string; image: LineImageSpec };
+
+/** An image in the flow: `width` is a percentage of the text width
+ * (default 30); its height follows the image. */
+export interface LineImageSpec {
+  assetId: string;
+  width?: number;
+}
 
 export interface FieldTableSpec {
   fields: string[];
@@ -471,6 +536,17 @@ const TemplateLineSpecSchema: z.ZodType<TemplateLineSpec> = z.union([
         .strict(),
     })
     .strict(),
+  z
+    .object({
+      style: z.string().optional(),
+      image: z
+        .object({
+          assetId: z.string().regex(/^ast_/, "assetId must start with 'ast_'"),
+          width: z.number().gt(0).max(100).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 
 export interface RegionSpec {
@@ -486,10 +562,18 @@ export interface RegionSpec {
   lines?: TemplateLineSpec[];
   /** Block types allowed at the region's top level (default: all). */
   topLevel?: string[];
+  /** What a section is at each nesting level, from level 1: palette keys of
+   * section entries (e.g. `["chapter"]`: every top-level section here is a
+   * Chapter). Deeper levels are the plain section entry (no variant). A
+   * section's type comes from where it sits, never from the content. */
+  levels?: string[];
   pageNumbering: PageNumberingSpec | null;
   header?: RunningSlotsSpec | null;
   footer?: RunningSlotsSpec | null;
   border?: PageBorderSpec | null;
+  /** This region's watermark; `null` turns the document's off here, and
+   * leaving it out uses the document's (`TemplateSpec.watermark`). */
+  watermark?: WatermarkSpec | null;
   /** Every region starts a new page; "recto" starts it on a right-hand one. */
   startOnPage?: "next" | "recto";
 }
@@ -504,6 +588,7 @@ export const RegionSpecSchema: z.ZodType<RegionSpec> = z
     role: RegionRoleSchema.optional(),
     lines: z.array(TemplateLineSpecSchema).optional(),
     topLevel: z.array(z.string()).optional(),
+    levels: z.array(z.string().min(1)).max(6).optional(),
     pageNumbering: z
       .object({
         numeral: NumeralSchema,
@@ -522,6 +607,7 @@ export const RegionSpecSchema: z.ZodType<RegionSpec> = z
       })
       .nullable()
       .optional(),
+    watermark: WatermarkSpecSchema.nullable().optional(),
     startOnPage: z.enum(["next", "recto"]).optional(),
   })
   .strict();
@@ -578,6 +664,9 @@ export interface TemplateSpec {
   /** Locked structure provisioned into documents, in order per region. A
    * child template's list replaces its parent's. */
   skeleton?: SkeletonEntry[];
+  /** A watermark on every page; a region's own `watermark` replaces it
+   * there (`null` there: none). */
+  watermark?: WatermarkSpec | null;
   onUnknownBlock: "error" | "fallbackParagraph";
 }
 
@@ -597,5 +686,6 @@ export const TemplateSpecSchema: z.ZodType<TemplateSpec> = z.object({
   generated: z.array(GeneratedSpecSchema),
   authoring: AuthoringSpecSchema.optional(),
   skeleton: z.array(SkeletonEntrySchema).optional(),
+  watermark: WatermarkSpecSchema.nullable().optional(),
   onUnknownBlock: z.enum(["error", "fallbackParagraph"]),
 });

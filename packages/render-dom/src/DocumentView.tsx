@@ -1,9 +1,10 @@
 import type { ResolveResult } from "@block-editor/resolver";
+import { AssetContext, type AssetUrl } from "./AssetContext";
 import { GeneratedContext } from "./GeneratedContext";
 import { RegionView } from "./RegionView";
 
-export function DocumentView({ doc }: { doc: ResolveResult }) {
-  return (
+export function DocumentView({ doc, assetUrl }: { doc: ResolveResult; assetUrl?: AssetUrl }) {
+  const view = (
     <GeneratedContext.Provider value={doc.generated}>
       <div data-document-view="true">
         {doc.regions.map((region, i) => (
@@ -12,4 +13,5 @@ export function DocumentView({ doc }: { doc: ResolveResult }) {
       </div>
     </GeneratedContext.Provider>
   );
+  return assetUrl ? <AssetContext.Provider value={assetUrl}>{view}</AssetContext.Provider> : view;
 }

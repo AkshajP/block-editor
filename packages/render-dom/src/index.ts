@@ -6,6 +6,8 @@ export { RunsRenderer } from "./RunsRenderer";
 export { styleToCss } from "./styleToCss";
 export { blockRootProps } from "./blockProps";
 export { GeneratedContext, useGenerated, findGenerated } from "./GeneratedContext";
+export { AssetContext, type AssetUrl, useAssetUrl, usedAssets } from "./AssetContext";
+export { watermarkItemCss } from "./watermark";
 
 export { Section } from "./components/Section";
 export { Paragraph } from "./components/Paragraph";

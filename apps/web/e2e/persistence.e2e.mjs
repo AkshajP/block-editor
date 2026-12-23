@@ -6,6 +6,10 @@
 //
 // The PDF step also needs the *server* started with PUPPETEER_EXECUTABLE_PATH;
 // without it the route answers 503 and the step is skipped.
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import puppeteer from "puppeteer";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -81,6 +85,7 @@ try {
   check("…and bumps the content version", BigInt(stored.contentVersion) > BigInt(original.contentVersion), `${original.contentVersion} → ${stored.contentVersion}`);
 
   // Fields
+  await page.click("[data-sidebar-tab=details]");
   const institution = await page.$("[data-field-key=institution]");
   await institution.click({ clickCount: 3 });
   await institution.type("Persisted Institute");
@@ -100,6 +105,7 @@ try {
   await paginated(page);
   const editorText = await page.$eval("[data-region-editor=main]", (el) => el.textContent);
   check("a reload shows the saved content", editorText.includes("DB check one."));
+  await page.click("[data-sidebar-tab=details]");
   check("…and the saved field", (await page.$eval("[data-field-key=institution]", (el) => el.value)) === "Persisted Institute");
 
   // Conflict: a second tab saves first
@@ -123,6 +129,49 @@ try {
   await paginated(page);
   check("Reload brings in tab two's edit", (await page.$eval("[data-region-editor=main]", (el) => el.textContent)).includes("From tab two."));
   await second.close();
+
+  // Images: upload through the figure card; served back to members only.
+  {
+    const png = join(tmpdir(), "e2e-figure.png");
+    writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64"));
+    // Add a figure to upload into (the finally block restores the seeded content).
+    const withFigure = structuredClone(stored.contentJson);
+    withFigure.regions.main.blocks[0].children.push({ id: "blk_e2e_fig", type: "figure", attrs: { assetId: "ast_pending", title: [{ text: "E2E" }], alt: "", numbered: true } });
+    const added = await api(page, `/api/documents/${DOC}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contentJson: withFigure, expectedContentVersion: stored.contentVersion }),
+    });
+    check("a figure can be added for the upload", added.status === 200, JSON.stringify(added.body?.details ?? added.status));
+    await page.reload({ waitUntil: "networkidle0" });
+    await paginated(page);
+    const input = await page.$("[data-figure-upload]");
+    check("…and has an upload control", !!input);
+    if (input) {
+      await input.uploadFile(png);
+      await page.waitForSelector("[data-figure-image]", { timeout: 30_000 });
+      await sleep(300);
+      await waitSaved(page);
+      stored = (await api(page, `/api/documents/${DOC}/content`)).body;
+      const assetId = /"assetId":"(ast_(?!pending)[^"]+)"/.exec(JSON.stringify(stored.contentJson))?.[1];
+      check("an uploaded image is saved on the figure", !!assetId, assetId);
+      const served = await api(page, `/api/assets/${assetId}`);
+      check("GET /api/assets serves it", served.status === 200 && served.type === "image/png" && served.size > 0, `${served.status} ${served.type}`);
+      await paginated(page);
+      check(
+        "the preview shows the image",
+        await page.waitForFunction(() => [...(document.querySelector("iframe")?.contentDocument?.querySelectorAll("figure img") ?? [])].some((i) => i.complete && i.naturalWidth > 0), { timeout: 30_000 }).then(() => true, () => false)
+      );
+      const upload = (form) => page.evaluate(async (url, entries) => {
+        const body = new FormData();
+        for (const [k, v] of entries) body.set(k, k === "file" ? new File([v], "x.png", { type: "image/png" }) : v);
+        const res = await fetch(url, { method: "POST", body });
+        return res.status;
+      }, `${BASE}/api/assets`, form);
+      check("an upload that isn't an image is refused", (await upload([["file", "not an image"], ["documentId", DOC]])) === 415);
+      check("an upload must say what it's for", (await upload([["file", "x"]])) === 400);
+    }
+  }
 
   // PDF
   // PDF: needs Chromium configured on the server (PUPPETEER_EXECUTABLE_PATH).
@@ -259,6 +308,13 @@ try {
     body: JSON.stringify({ contentJson: original.contentJson, expectedContentVersion: "0" }),
   });
   check("…and can't save", denied.status === 403, String(denied.status));
+  const viewerUpload = await viewer.page.evaluate(async (url, doc) => {
+    const body = new FormData();
+    body.set("file", new File([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0))], "x.png", { type: "image/png" }));
+    body.set("documentId", doc);
+    return (await fetch(url, { method: "POST", body })).status;
+  }, `${BASE}/api/assets`, DOC);
+  check("…or upload images to it", viewerUpload === 403, String(viewerUpload));
   await viewer.context.close();
 } finally {
   // Restore the seeded content and fields.

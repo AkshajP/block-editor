@@ -3,7 +3,7 @@ import { DocumentPolicy, getDocumentPermissions, TemplatePolicy } from "@block-e
 import { prisma } from "@block-editor/db";
 import { type ContentDoc, contentHash, emptyContentDoc } from "@block-editor/doc-model";
 import { rehomeContent } from "@block-editor/resolver";
-import { keepValidFieldValues, type TemplateSpec } from "@block-editor/template";
+import { keepValidFieldValues, sectionTypeChanges, type TemplateSpec } from "@block-editor/template";
 import { NextResponse } from "next/server";
 
 import { activeWorkspaceIds, provisionedContent, publishedVersion } from "@/lib/templates";
@@ -45,6 +45,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const { content: rehomed, moved } = rehomeContent(current, spec);
   const { content, added, adopted } = provisionedContent(spec, rehomed);
   const { kept, dropped } = keepValidFieldValues(spec.fields, (document.fieldValues ?? {}) as Record<string, unknown>);
+  // A section's type comes from its level in the template's regions, so a
+  // template that reads levels differently changes what sections are.
+  const from = await prisma.templateVersion.findUnique({
+    where: { templateId_version: { templateId: document.templateId, version: document.templateVersion } },
+  });
+  const retyped = from ? sectionTypeChanges(current, from.flatSpec as unknown as TemplateSpec, content, spec) : [];
 
   const summary = {
     templateId: target.templateId,
@@ -54,6 +60,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     skeletonAdded: added,
     skeletonAdopted: adopted,
     droppedFields: dropped,
+    retypedSections: retyped,
   };
   if (body.dryRun === true) return NextResponse.json({ ...summary, dryRun: true });
 

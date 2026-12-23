@@ -1,5 +1,5 @@
 {
-  "resolverVersion": "0.7.1",
+  "resolverVersion": "0.10.0",
   "page": {
     "size": "A4",
     "margins": {
@@ -309,8 +309,8 @@
               }
             ],
             "numbered": true,
-            "variant": "chapter",
-            "labelKey": "ch:intro"
+            "labelKey": "ch:intro",
+            "variant": "chapter"
           },
           "region": "main",
           "depth": 1,
@@ -515,8 +515,8 @@
               }
             ],
             "numbered": true,
-            "variant": "chapter",
-            "labelKey": "ch:method"
+            "labelKey": "ch:method",
+            "variant": "chapter"
           },
           "region": "main",
           "depth": 1,
@@ -683,7 +683,7 @@
                     ],
                     "numbered": true,
                     "labelKey": "tbl:res",
-                    "header": "firstRow",
+                    "header": "none",
                     "columns": 1
                   },
                   "region": "main",
@@ -782,7 +782,8 @@
                             "borderBottom": {
                               "width": 0.25,
                               "color": "#999999"
-                            }
+                            },
+                            "keepTogether": true
                           },
                           "children": [
                             {
@@ -797,23 +798,13 @@
                                 "figure": 1,
                                 "table": 1
                               },
+                              "variant": "cell",
                               "paletteKey": "paragraph",
                               "text": [
                                 {
                                   "text": "BLEU 31.2"
                                 }
-                              ],
-                              "style": {
-                                "font": "Source Serif 4",
-                                "size": 11,
-                                "leading": 1.45,
-                                "color": "#111111",
-                                "align": "justify",
-                                "spaceAfter": 0,
-                                "indentFirstLine": 18,
-                                "widows": 2,
-                                "orphans": 2
-                              }
+                              ]
                             }
                           ]
                         }
@@ -938,7 +929,8 @@
                 "text": "Interlude"
               }
             ],
-            "numbered": true
+            "numbered": false,
+            "variant": "chapter"
           },
           "region": "main",
           "depth": 1,
@@ -948,7 +940,9 @@
             "figure": 2,
             "table": 1
           },
-          "paletteKey": "heading",
+          "variant": "chapter",
+          "paletteKey": "chapter",
+          "breakBefore": "recto",
           "text": [
             {
               "text": "Interlude"
@@ -956,13 +950,12 @@
           ],
           "style": {
             "font": "Source Serif 4",
-            "size": 22,
+            "size": 24,
             "leading": 1.45,
             "color": "#111111",
             "bold": true,
-            "spaceBefore": 0,
-            "spaceAfter": 18,
-            "keepWithNext": true
+            "align": "center",
+            "spaceAfter": 28
           },
           "children": [
             {

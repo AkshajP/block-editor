@@ -38,27 +38,29 @@ GOALS.md §8.
 (fast-forward; 0–3b on 2026-12-19, 4–5 on 2026-12-20), which is ahead of
 `origin/main` and not pushed. Start each new phase on its own branch off `main`.
 
-**Health:** `pnpm -r --filter "./packages/*" test` passes (≈316 tests; the three
+**Health:** `pnpm -r --filter "./packages/*" test` passes (≈345 tests; the three
 browser tests in render-pdf run only with `PUPPETEER_EXECUTABLE_PATH` set, see §4),
-the web app typechecks, `pnpm --filter @block-editor/web build` succeeds, the 29
-editor browser checks and the 34 DB-backed checks pass (plus the template
-studio's 46 harness checks and 20 DB-backed checks, `e2e:studio`, `e2e:studio:db`), PDF and snapshot
-steps included (§4).
+the web app typechecks, `pnpm --filter @block-editor/web build` succeeds, the 49
+editor browser checks and the 42 DB-backed checks pass (plus the template
+studio's 81 harness checks and 20 DB-backed checks, `e2e:studio`, `e2e:studio:db`), PDF and snapshot
+steps included (§4). **Section levels** (§6) changed `thesis@1`: reset and
+re-seed the dev DB (§4) so the published thesis has `levels`.
 
 | Area | State |
 |---|---|
 | `packages/doc-model` | **Done.** Content model: blocks, inlines (incl. `abbr`), `ContentDoc { schemaVersion: 1, regions }`, `attrs.slot` (locked skeleton), Zod schemas, tree validation (`ALLOWED_CHILDREN`, `BLOCK_TYPES`), predicates (`matchesPredicate`, `depthOf`), canonical JSON plus hashing (`jsonHash`, `contentHash`), `normalize`. |
 | `packages/macros` | **Done.** Generated-page macros: `toc`, `listOfFigures`, `listOfTables`, `abbreviations`. A registry plus a `defineMacro` contract (§5). |
-| `packages/template` | **Done.** `TemplateSpec` (regions, fields, counters, styles, `blocks`/`refs` rules, generated pages, authoring palette), Zod, `flattenTemplate` (extends chain), `validateTemplateForPublish`, rule-key lookup (`resolveRule`), authoring helpers (`paletteOf`, `createBlock`, `missingParts`, `stripMarks`…), the locked skeleton (`provisionSkeleton`, `skeletonProblems`, `validateSkeleton`), field value checks (`validateFieldValues`, `keepValidFieldValues`). Templates: `CORE_BASE` (`core-base@1`), `THESIS_V1` (with a skeleton), `REPORT_V1`. |
+| `packages/template` | **Done.** `TemplateSpec` (regions, fields, counters, styles, `blocks`/`refs` rules, generated pages, authoring palette), Zod, `flattenTemplate` (extends chain), `validateTemplateForPublish`, rule-key lookup (`resolveRule`), authoring helpers (`paletteOf`, `createBlock`, `missingParts`, `stripMarks`…), the locked skeleton (`provisionSkeleton`, `skeletonProblems`, `validateSkeleton`), section levels (`sectionItemAt`, `typeSections`, `sectionTypeChanges`, `validateLevels`), field value checks (`validateFieldValues`, `keepValidFieldValues`). Templates: `CORE_BASE` (`core-base@1`), `THESIS_V1` (with a skeleton; Chapter at level 1 of the main matter), `REPORT_V1`. |
 | `packages/resolver` | **Done.** Pass 1: `resolve(content, fieldValues, flatSpec) → ResolveResult` (pure; counters, labels, refs, styles, authoring checks, computed fields, generated pages, regions, template lines and field tables, page setup). Pass 2 helpers, also pure: `computePageMap(regions, layout)`, `applyPageMap(result, map)`, `samePageMap`. `rehomeContent` makes the region remap permanent for a template switch. It never throws; problems are `diagnostics`. |
 | `packages/fonts` | **Done.** The closed set of template fonts, bundled from Fontsource (OFL-1.1): Source Serif 4, Source Sans 3, Source Code Pro; regular/bold × upright/italic, latin + latin-ext. Pure registry (`FONT_FAMILIES`, `facesFor`, `fontFaceCss`) plus `./node` (`readFontFile`, `fontDataUrl`, `FONTS_VERSION`). |
-| `packages/render-dom` | **Done for the MVP.** `DocumentView` renders regions (template lines, field tables), blocks, labels, refs, abbreviations and generated pages. `styleToCss` is the only template-style→CSS mapping. **`@block-editor/render-dom/paged`** is the one paged pipeline: `renderPagedHtml` (page CSS, reset, borders, running bands, in-page runtime), `paginate` (the pass-2 loop), `createIframeLayout` (the live preview's host). Declares `@font-face` for the bundled families the document uses. |
-| `packages/render-pdf` | **Done.** `renderToPdf(pass1)` runs `paginate` in Puppeteer on the same paged HTML, then prints, with fonts embedded as data URLs; returns bytes, `engineVersion` (Paged.js, font package and Chromium versions), the final result and the page map. Ships the Paged.js polyfill (`pagedPolyfillSource`). Routes load its **bundled** entry `@block-editor/render-pdf/node` (esbuild, `pnpm build`/`dev`). |
+| `packages/render-dom` | **Done for the MVP.** `DocumentView` renders regions (template lines, field tables), blocks, labels, refs, abbreviations and generated pages. `styleToCss` is the only template-style→CSS mapping. **`@block-editor/render-dom/paged`** is the one paged pipeline: `renderPagedHtml` (page CSS, reset, borders, running bands, in-page runtime), `paginate` (the pass-2 loop), `createIframeLayout` (the live preview's host). Declares `@font-face` for the bundled families the document uses. Images: `assetUrl` (option of `renderPagedHtml`/`createIframeLayout`, `AssetContext` for `DocumentView`) maps an asset id to a URL; figures without one show a placeholder; `usedAssets(result)` lists what a document shows. Watermarks: a `<template data-watermark-for>` per region, stamped onto each page's sheet by the runtime. |
+| `packages/render-pdf` | **Done.** `renderToPdf(pass1, { loadAsset? })` runs `paginate` in Puppeteer on the same paged HTML, then prints, with fonts and uploaded images embedded as data URLs (it waits for watermark images before printing); returns bytes, `engineVersion` (Paged.js, font package and Chromium versions), the final result and the page map. Ships the Paged.js polyfill (`pagedPolyfillSource`). Routes load its **bundled** entry `@block-editor/render-pdf/node` (esbuild, `pnpm build`/`dev`). |
 | `packages/db` | Prisma schema for documents, template versions, checkpoints, snapshots (incl. `macroSet`, `resolvedHash`) and assets. Migrations: init, the template-immutability trigger, the snapshot macro set. The seed creates permissions/roles, dev users, a dev workspace, the published system templates `core-base@1`, `thesis@1` and `report@1`, the dev document (core-base), a dev "System Design Report" document (report@1, sample content) and a provisioned "Dev Thesis" (thesis@1). |
+| `packages/storage` | **Done.** The object store behind uploaded images and snapshot PDFs: a `BlobStore` (`put`/`get`/`delete` by key) over the S3 API (`s3Store`, `@aws-sdk/client-s3`; MinIO in development), configured by `S3_*` env (`storeFromEnv`, shared `blobStore()`), plus `memoryStore` for tests. Node-only. |
 | `packages/auth`, `packages/authz` | Done (NextAuth + Keycloak; policy-based permissions). |
 | `packages/collab-server` | **Legacy.** The old Yjs/Lexical WebSocket server. It isn't wired to the new content model. Collaboration is post-MVP; leave it alone. |
 | `packages/lexical-adapter` | **Done.** Pure `contentToLexical` / `lexicalToContent` over Lexical's serialized JSON (types in `serialized.ts`); `canonicalInlines`; `blockToNodes` for inserting. |
-| `apps/web` | API routes: `/api/templates` (GET: published versions the user may use), `/api/documents` (create with `{ templateId, version }`, default the latest `core-base`; provisions the skeleton in the same transaction), `/[id]` (PATCH; DELETE), `/[id]/content` (GET; PUT with optimistic `expectedContentVersion`, refuses skeleton breaks), `/[id]/template` (PUT: switch, with `dryRun`), `/[id]/fields` (PUT, type-checked), `/[id]/resolve`, `/[id]/pdf`, snapshots (create/list/get/restore; record `resolverVersion`, `macroSet`, `resolvedHash`; the PDF artifact records `engineVersion` and `pageCount`), members, blocklist; `/vendor/paged.polyfill.js` and `/vendor/fonts/[file]` serve the polyfill and the bundled fonts to the preview (public; outside the auth proxy). The dashboard's New Document dialog picks the template (`components/TemplatePicker.tsx`). `app/documents/[id]/page.tsx` is **the editor** (`src/editor/DocumentEditor.tsx`, read-only without write permission; Change template in the header). `app/dev/editor` is a development-only harness over fixture data (`?template=report|thesis|base`), provisioned like a new document. **Template studio** (`src/templates/`): `/templates` lists templates and creates workspace ones (extend or copy a published version; draft v1); `/templates/[id]?v=N` edits a draft (read-only for published and system versions); `/dev/templates?template=report|thesis|core-base` is a no-DB harness. Routes: `POST /api/templates`, `/api/templates/[id]` (PATCH name/description; DELETE when unused), `/[id]/versions` (POST: new draft, one at a time), `/[id]/versions/[v]` (GET; PUT draft spec; DELETE draft), `/[id]/versions/[v]/publish`. |
+| `apps/web` | API routes: `/api/templates` (GET: published versions the user may use), `/api/documents` (create with `{ templateId, version }`, default the latest `core-base`; provisions the skeleton in the same transaction), `/[id]` (PATCH; DELETE), `/[id]/content` (GET; PUT with optimistic `expectedContentVersion`, refuses skeleton breaks), `/[id]/template` (PUT: switch, with `dryRun`), `/[id]/fields` (PUT, type-checked), `/[id]/resolve`, `/[id]/pdf`, snapshots (create/list/get/restore; record `resolverVersion`, `macroSet`, `resolvedHash`; the PDF artifact records `engineVersion` and `pageCount`), members, blocklist; `POST /api/assets` (multipart image + `documentId` or `templateId`; write access; sniffed PNG/JPEG/GIF/WebP, ≤ 10 MB; stored in the object store at `assets/<workspaceId>/<sha256>`, deduped per workspace, ids `ast_…`; snapshot PDFs at `snapshots/<uuid>.pdf`; storage failures answer 503) and `GET /api/assets/[id]` (workspace members; immutable cache) (`src/lib/assets.ts`; the browser side is `src/lib/assetClient.ts`, which keeps uploads in the page in the dev harnesses); the PDF and snapshot routes embed the document workspace's assets; `/vendor/paged.polyfill.js` and `/vendor/fonts/[file]` serve the polyfill and the bundled fonts to the preview (public; outside the auth proxy). The dashboard's New Document dialog picks the template (`components/TemplatePicker.tsx`). `app/documents/[id]/page.tsx` is **the editor** (`src/editor/DocumentEditor.tsx`, read-only without write permission; Change template in the header; click the document name to rename it via `PATCH /api/documents/[id]` when `DocumentPolicy.canRename` allows, `src/editor/DocumentTitle.tsx`). `app/dev/editor` is a development-only harness over fixture data (`?template=report|thesis|base`), provisioned like a new document. **Template studio** (`src/templates/`): `/templates` lists templates and creates workspace ones (extend or copy a published version; draft v1); `/templates/[id]?v=N` edits a draft (read-only for published and system versions); `/dev/templates?template=report|thesis|core-base` is a no-DB harness. Routes: `POST /api/templates`, `/api/templates/[id]` (PATCH name/description; DELETE when unused), `/[id]/versions` (POST: new draft, one at a time), `/[id]/versions/[v]` (GET; PUT draft spec; DELETE draft), `/[id]/versions/[v]/publish`. |
 
 ---
 
@@ -107,7 +109,9 @@ you change one, update SCHEMA.md and this list.
   `??` and an `UNRESOLVED_REF` error. `display: "page"` adds the target to
   `pageRefsPending`.
 - **Authoring:**
-  - A palette entry matches a block by (base type, variant).
+  - A palette entry matches a block by (base type, variant). A section's
+    variant isn't stored: it comes from its template region's `levels` at its
+    depth (see Section levels below).
   - Empty required parts are `REQUIRED_MISSING` errors.
   - Disallowed marks are stripped before labels, macros and renderers see them
     (`MARK_NOT_ALLOWED`).
@@ -150,6 +154,13 @@ you change one, update SCHEMA.md and this list.
     placeholders are filled per page by the renderer from `map.pages`.
   - `paginate` repeats layout until the map is stable, at most 3 layouts, then
     `PAGE_MAP_UNSTABLE`. One layout when nothing is pending.
+- **Section levels** (SCHEMA.md §3.9): a section's type (which section
+  palette entry it is: its variant, rules, numbering, marks) comes from where
+  it sits, never from the content: `RegionSpec.levels[depth - 1]`, else the
+  plain section entry. `typeSections` stamps the variant after region layout,
+  before anything reads it. Content stores no section variant (the schema
+  drops it, the adapter never writes it). Template switches keep depths, so a
+  different level map changes what sections are; the switch review says so.
 - **Locked skeleton** (SCHEMA.md §3.8): `TemplateSpec.skeleton` entries
   (slot, region, palette key, optional fixed title) become blocks carrying
   `attrs.slot`.
@@ -203,6 +214,17 @@ you change one, update SCHEMA.md and this list.
 - **Running bands** are cloned per page from `<template data-band>` into the
   page margins by the runtime; only `[data-band] [data-page-number]` spans change
   per page.
+- **Watermarks** (`TemplateSpec.watermark`, `RegionSpec.watermark`: own,
+  `null` = none, absent = the document's) are a stack of `items` (text with
+  its own style, or an image), each with position on the text area, offset,
+  angle, opacity and layer, painted in order. They're cloned per non-blank
+  page from `<template data-watermark-for>` into `.pagedjs_sheet`, which
+  gets a stacking context so `layer: "behind"` (`z-index: -1`) sits on the
+  paper under the text; `[data-watermark]` is the text area (mirrored on
+  facing left pages). `watermarkItemCss` is the one placement mapping.
+- **Images** are referenced by `assetId` and resolved to URLs only at render
+  time (`assetUrl`): served URLs in the preview, data URLs in the PDF. Content
+  and specs never hold URLs.
 
 ### Editor
 - **The content model is the truth; the editor is a view.** Each region editor
@@ -211,7 +233,10 @@ you change one, update SCHEMA.md and this list.
 - **Mapping:**
   - **Sections** are flat headings, h1–h6 by depth. On the way back they re-nest
     by level: content up to the next heading at the same or a shallower level. A
-    skipped level (h1 → h3) nests one deeper.
+    skipped level (h1 → h3) nests one deeper. What a heading is comes from its
+    re-nested depth and its region (`EditorPlace = { spec, region }`; the
+    toolbar, block menu, mark guard and skeleton guard all take one), not
+    from node state.
   - **Paragraphs, lists and quotes** are Lexical's own nodes. Each quote paragraph
     is a quote node; consecutive ones with the same id are one quote.
   - **Figures, tables, equations, code, fields and generated pages** are
@@ -247,7 +272,7 @@ you change one, update SCHEMA.md and this list.
   `npx tsc --noEmit --strict --esModuleInterop --skipLibCheck --target es2022 --moduleResolution bundler --module esnext src/*.test.ts`.
 - **Golden files** live in `packages/resolver/src/__golden__/`. After an intentional
   output change, run `npx vitest run -u` in `packages/resolver` and **review the diff**
-  before committing. Bump `RESOLVER_VERSION` (`resolver/src/resolve.ts`, now `0.7.1`)
+  before committing. Bump `RESOLVER_VERSION` (`resolver/src/resolve.ts`, now `0.9.0`)
   whenever output changes for the same input.
 - Diagnostics are a closed union (`resolver/src/types.ts` `DiagnosticCode`). Add new
   codes there and in SCHEMA.md §5.
@@ -259,7 +284,7 @@ you change one, update SCHEMA.md and this list.
 
 ```bash
 pnpm install
-pnpm docker:up                                   # Postgres 16 (+ PgAdmin, Keycloak)
+pnpm docker:up                                   # Postgres 16 (+ PgAdmin, Keycloak, MinIO)
 pnpm --filter @block-editor/db db:generate       # Prisma client (needed for typecheck)
 pnpm -r --filter "./packages/*" test             # all package tests
 (cd apps/web && npx tsc --noEmit)                # web typecheck
@@ -282,6 +307,15 @@ PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google
   pnpm --filter @block-editor/render-pdf test
 ```
 
+**Object storage.** MinIO (S3 API on `:9000`, console on `:9001`,
+`minioadmin`/`minioadmin`) holds uploaded images and snapshot PDFs in the
+private bucket `block-editor`, created on first use (`S3_CREATE_BUCKET`).
+The app reads `S3_*` from `apps/web/.env` (see `.env.example`); production
+points the same variables at S3/R2/GCS. The live storage test:
+`S3_ENDPOINT=http://localhost:9000 S3_ACCESS_KEY_ID=minioadmin S3_SECRET_ACCESS_KEY=minioadmin pnpm --filter @block-editor/storage test`.
+Resetting the dev DB leaves objects behind; empty the bucket in the console
+(or `docker compose down -v` for everything).
+
 **Database setup and reset.** The human runs these; they're destructive or touch
 shared state.
 
@@ -292,12 +326,21 @@ cd packages/db && pnpm db:seed                                     # idempotent
 
 **A dev DB seeded before Phase 5 must be reset:** `thesis@1` gained a skeleton,
 and there are two new migrations (the immutability trigger, `snapshots.macro_set`).
+**So must one seeded before section levels:** `thesis@1` gained `levels`
+(Chapter at level 1 of the main matter), and stored section variants are
+dropped.
 Published template versions are immutable (DB trigger), so old rows can't be
 updated in place. Restart `pnpm dev` after regenerating the Prisma client, and
 after running `next build` alongside it (otherwise the dev server reloads every
 page once after it loads, which breaks the browser checks).
 
 **Gotchas:**
+- **MinIO images.** Upstream stopped publishing `minio/minio` images
+  (Docker Hub and Quay); compose pins the maintained community build
+  `pgsty/minio` (same server and `mc`). Any S3-compatible store works.
+- **Storage before this change** was local disk (`apps/web/.data/assets`,
+  `snapshots/.storage/pdfs`); those files and the rows pointing at them are
+  stale dev data. Re-uploading the same image repoints its row.
 - **Node-only packages in routes.** `serverExternalPackages` doesn't work for pnpm
   workspace packages (their realpath is outside `node_modules`), and Node can't load
   a workspace package's TS/TSX sources. So `render-pdf` is bundled with esbuild to
@@ -397,19 +440,30 @@ Built:
   type, mark and atom, plus 300 seeded random documents.
 - **The editor** (`apps/web/src/editor/`), neutral chrome, one Lexical editor per
   content region:
-  - template-driven toolbar, insert menu and “/” menu (`paletteOf` +
-    `createBlock`);
+  - template-driven toolbar (lucide icons), a searchable “+” insert menu
+    (`InsertMenu`, cmdk) and “/” menu (`paletteOf` + `createBlock`);
   - mark buttons and shortcuts follow `allowedMarks`, and pasted formatting is
     stripped;
   - cards for figures, tables, equations, code, fields and generated pages;
   - chips with popovers for refs, abbreviations and footnotes;
-  - drag handles, and a fields card bound to `template.fields`;
-  - per-region first-page inputs; template regions aren't editable.
+  - a drag handle per block; clicking it opens the block menu (move up/down,
+    change text block type, delete; locked blocks can't be deleted or retyped)
+    under the block, which stays highlighted (`data-block-selected`) while the
+    menu is open.
+    Fields bound to `template.fields` and per-region first-page
+    inputs live in the sidebar's Details tab (badge = fields to fill in);
+  - only content regions get an editor, separated by a light dashed divider;
+    template regions aren't editable and don't appear in the editor.
 - **Layout per the mockup:**
-  - the Outline (resolved numbering; click scrolls the editor and preview);
+  - the sidebar's Outline tab lists every region in template order with its
+    sections (resolved numbering); template regions are listed but disabled.
+    Clicking a region or section scrolls the editor (to the top) and the preview;
+    scrolling the editor bolds the region and section in view (scroll spy in
+    `DocumentEditor`);
   - the editor in the centre;
   - the paged preview on the right, re-resolved in the browser (Live/Paused, zoom,
-    fullscreen, issue list, PDF download);
+    fullscreen, issue list, PDF download); a header toggle hides it (unmounting the
+    pagination; remembered in `localStorage`), and the PDF button moves to the header;
   - inline diagnostics on blocks and in cards.
 - **Saving:** a debounced autosave through `PUT /content` with
   `expectedContentVersion`, and a reload prompt on 409. A new `PUT /fields` checks
@@ -481,10 +535,103 @@ snapshot's macro set and hash, and cleanup.
 - A switch drops field values the new template lacks; only a snapshot keeps
   them.
 
+### Section levels: a section's type comes from where it sits (done)
+
+The problem: a thesis Chapter is a section at H1, and so was any stray
+"Heading" inserted at H1, so it took a place beside the chapters in the
+contents with a top-level number ("3"), not "1.1". Fixed by making the type
+of a section a function of its level, per template region, instead of
+something stored (SCHEMA.md §3.9).
+
+Built:
+- **Template:** `RegionSpec.levels` (section palette keys from level 1;
+  deeper levels are the plain section entry). `THESIS_V1`'s main matter is
+  `levels: ["chapter"]`; prelims and end matter stay plain. Helpers in
+  `template/src/levels.ts`: `sectionItemAt` / `sectionVariantAt`,
+  `typeSections` (stamps variants by position), `sectionTypeChanges` (for
+  the switch review), `validateLevels` (publish). `createBlock` no longer
+  writes a variant onto sections; skeleton matching and validation use the
+  level's type (a locked section is what its region's level 1 is). The JSON
+  schema completes `levels` from section palette keys; the studio's region
+  form has a "Section levels" control (ordered chips) and the overrides
+  table lists it.
+- **Content:** `SectionBlock.attrs.variant` is gone (schema strips it); the
+  adapter never writes one.
+- **Resolver:** `typeSections` runs right after layout, so counters
+  (`where: { variant: "chapter" }`), rules (`section#chapter`), palette
+  matching, computed fields and macros are unchanged. `RESOLVER_VERSION`
+  0.9.0. Under `core-base`, thesis chapters are now plain headings (no more
+  `NOT_IN_PALETTE`).
+- **Editor** (`blocks.ts`): `$sectionItem` (type from re-nested depth and
+  region), `$canInsert` / `$canRetype` / `$levelsKeepingType`, and level
+  placement (`sectionLevelFor`: sibling of the current section, else a
+  child, else shallower; `null` when no depth in reach is that entry):
+  - the "+" menu greys out what can't go at the caret, and "/" hides it
+    (a Chapter in the prelims; a Heading before the first Chapter);
+  - the toolbar's Block type shows the level's type ("Chapter" for an H1
+    in the main matter), disables types that can't go there, and changing
+    type moves the heading to that type's level; H1–H4 only allow levels
+    that keep the type;
+  - the block menu's Change block type does the same.
+- **Template switch:** the dry run reports `retypedSections` ("2 Chapters
+  become Parts: this template reads heading levels differently"), shown in
+  the review.
+
+**Tests:** `template/src/levels.test.ts` (11), skeleton (moved slot retyped
+by its level), resolver (`authoring.test.ts`: a stray top-level section is
+"Chapter 2", its subsection "1.1"; goldens reviewed), doc-model and adapter
+(no stored section variant), 9 new editor browser checks (what "+" offers in
+prelims vs main, Block type shows Chapter/Heading, H1 disabled for a
+Heading, paragraph → Heading nests as 1.1, Heading → Chapter goes to H1),
+1 studio check.
+
+**Left over:**
+- **No automatic level shift on a switch.** Adding Part above Chapter turns
+  chapters into Parts; the review says so, but can't yet "keep chapters as
+  chapters" by wrapping them in one Part (a pure wrap/unwrap transform in
+  `resolver`, plus a choice in `ChangeTemplate.tsx`).
+- **Changing a heading's level moves only that heading.** Its subsections
+  re-nest under whatever comes before them (true before this change too);
+  promoting or demoting a Chapter should probably carry its subsections.
+- **Numbering and contents formats are keyed by depth** (`section1`,
+  `entries["1"]`). A template that adds Part above Chapter must restate them
+  for the new depths; keying them by section type would make that a
+  template-only change.
+- One section type per level per region: chapters interleaved with
+  differently styled "interludes" need an attribute, not a type.
+- A pasted H1 in the main matter becomes a Chapter (usually right).
+
 ### Template studio (post-MVP, started early; not merged)
 
 Built (`apps/web/src/templates/`, server helpers in `src/lib/templateStudio.ts`),
 inspired by [template-authoring-ui.png](template-authoring-ui.png):
+- **Images in the template:** an image line (`{ image: { assetId, width? }, style? }`,
+  width a % of the text width) puts a logo or crest in a cover's or title
+  block's flow. Visual: Insert › Image uploads and inserts it after the
+  selected line with a style of its own (`coverImage`, …, centred and
+  spaced); Home aligns and spaces it, a contextual Image tab sets its size
+  (presets and a slider) and replaces it. Form: "+ Image" in a region's Lines
+  tab. Rendered inline-block inside the line (`[data-line-image]`), with a
+  placeholder before upload; the PDF embeds it.
+- **Watermarks** in all three modes, built like blocks. One panel
+  (`WatermarkSections`) lists the whole document and every section with what
+  each shows (the document's, none here, or its own) and edits the selected
+  one as item cards: "Add text", "Add image", and styles (diagonal text,
+  text across the top, logo in the centre, logo with text over it, corner
+  logo); each card has its text style (font, size, bold, italic, colour),
+  image width, a 3 × 3 position picker, nudge, angle, opacity and layer, and
+  moves up or down the paint order. "Copy to other sections"
+  (`copyWatermark`). It's the Visual mode's Layout › Watermark dialog and the
+  Watermarks group in Form's Page Setup (regions also keep a Watermark tab).
+  On the canvas, watermark items are selectable: the Home ribbon formats
+  text items through their style (a `watermark` `StyleRef`, so styles are
+  automatic: `watermark`, `prelimsWatermark`, …), a contextual Watermark tab
+  sets position, angle, opacity, layer and stacking, and Delete / Alt+↑↓
+  work. Section labels say which watermark applies. Model:
+  `addWatermarkItem`, `updateWatermarkItem`, `moveWatermarkItem`,
+  `removeWatermarkItem` (an emptied section stays `null`, not the
+  document's). Images upload to the template's workspace (`POST /api/assets`
+  with `templateId`).
 - **Model:** a version's *own* spec is what's edited and saved; the studio shows
   the *effective* spec, `deepMerge(parentFlat, own)` (`effectiveSpec`), which
   equals `flattenTemplate` because the parent is published and stores its
@@ -514,8 +661,60 @@ inspired by [template-authoring-ui.png](template-authoring-ui.png):
   palette, skeleton, inheritance & settings (change parent, detach); a token
   editor for label runs; an Inheritance & Overrides table per item; the live
   paged preview of a sample document (`DEV_CONTENT`, required fields filled
-  with placeholders); undo/redo; ⌘S; overview, versions, validation and JSON
-  tabs.
+  with placeholders); undo/redo; ⌘S; overview (identity, versions,
+  inheritance, validation), validation and JSON tabs. There is no app
+  sidebar; the breadcrumb links back to Templates.
+- **Three editing modes**: JSON (the default), Form, and Visual.
+- **Visual mode** (`canvas.tsx`, pure helpers in `canvasModel.ts`), a
+  Word-like editor:
+  - each region is a page (paper size, margins, border, header and footer
+    bands) on a grey canvas; "sections" in the UI are regions;
+  - template lines are edited in place (literal text is typed on the page;
+    fields, counters and page numbers are chips; fields show as `{{key}}`);
+    a content region shows a coloured `{{body}}` placeholder where
+    authors' content goes (clicking it styles body text), and its
+    generated pages (title and entry levels);
+  - a section splits into sheets wherever a block rule starts a new page
+    (`startOnPage: "next" | "recto"`), as the preview does: e.g. the
+    report's Contents (`blocks.generated`) gets its own sheet after
+    `{{body}}`; with sample data on, a heading whose rule starts a page
+    does too. Content that doesn't fit moves to a new sheet too
+    (`useOverflow`: measured after each render, before paint, and again when
+    images or fonts resize anything), so the canvas breaks where the preview
+    does; a fixed page that overflows says so. Sheets lay out like the paged
+    document (block flow, so margins collapse; the browser's default serif
+    at 16px with normal line height, not the app's styles). Sheets number on
+    from the section's first page number, and each repeats the header,
+    footer and border;
+  - a **Sample data** switch at the end of the ribbon (off by default)
+    swaps `{{body}}` for style samples (headings 1–2, body text, a figure
+    caption, styled by the rules that apply there) and fields for sample
+    values (`sampleFieldValues` over the dev fixture). Sample data isn't
+    saved and doesn't print;
+  - a ribbon: **Home** (font, size, bold/italic/small caps, colour, align,
+    line spacing, spacing and indents, borders, shading, width, arrange,
+    delete), **Insert** (sections: cover/front/main/back presets; fields —
+    existing or "New field…", as a new line or into the selected line or
+    band; text; field tables; header/footer; page number; generated pages
+    by macro), **Layout** (page setup, the section's name, kind, role,
+    start, page numbers, border, order, delete; the default font on
+    `base`), plus contextual tabs for Header & Footer, Field Table and
+    Generated Page;
+  - **styles are automatic** (`applyStyle`): formatting edits the selected
+    thing's style in place when nothing else names it (`styleUses` counts
+    `style`/`frameStyle`/`labelStyle`/`valueStyle`/`inherit` references),
+    else forks a new style `{ inherit: old, ...change }` under a readable
+    name (`autoStyleName`: `coverSupervisor`, `endFooter`, `heading1`,
+    `prelimsTableLabel`…). Every inserted line, field run, band, table
+    and generated entry gets its own style; run styles are relative (no
+    `inherit`). Deleting prunes styles this version added that nothing
+    names any more (`pruneStyles`).
+  - Sample blocks are styled through the most specific existing rule key
+    that sets a style (`ruleKeyFor`), so editing "Heading 1" in `main`
+    edits `section@main`'s style, and in `prelims` the generic `section`.
+  - Preview picks and issues select on the canvas (`canvasSelectionOf`);
+    the selected line is outlined in the preview. Delete/Backspace,
+    Alt+↑/↓ and Escape work on the selection.
 - **JSON-first editing** (the default; “Form” is the other mode):
   - `SpecEditor.tsx` is CodeMirror 6 with `codemirror-json-schema`. The
     schema comes from `templateJsonSchema(names)` in `packages/template`
@@ -546,8 +745,9 @@ inspired by [template-authoring-ui.png](template-authoring-ui.png):
     “Override here” (copies the effective entry into this version).
   - The template line under the JSON cursor is outlined in the preview.
 - **Tests:** `templates/model.test.ts` (11), `templates/pick.test.ts` (11),
-  `template/src/jsonSchema.test.ts` (5), `e2e/studio.e2e.mjs` (harness,
-  JSON editing, completion, picking),
+  `templates/canvasModel.test.ts` (11), `template/src/jsonSchema.test.ts` (5),
+  `e2e/studio.e2e.mjs` (harness, JSON editing, completion, picking, visual
+  mode),
   `e2e/studio-db.e2e.mjs` (create, save, refused publish, publish, use, new
   version, discard, editor refused, cleanup).
 
@@ -561,8 +761,60 @@ inspired by [template-authoring-ui.png](template-authoring-ui.png):
   real document using the template.
 - No deprecation (needs the trigger to allow `PUBLISHED → DEPRECATED`).
 - JSON cursor → preview outlines template lines only, not blocks or bands.
+- Visual mode: a style edited on a sample block applies wherever its rule
+  does (no "only in this section" switch yet); a preview pick of a block selects the
+  sample in the rule's region, or the first content region; label runs,
+  counters, refs, palette and skeleton are edited in JSON or Form.
 - Nested computed-field expressions are unchecked by the JSON Schema
   beyond the first level (they recurse); publish validation still checks.
+
+**Pending (next up):**
+1. **Canvas pagination, the remaining gaps.** The canvas now breaks sheets
+   where the preview does for whole items, but:
+   - it moves an item that doesn't fit (a long text line, a field table)
+     whole to the next sheet, where Paged.js splits it across pages, so a
+     section ending in a long item can differ;
+   - a right-hand (`recto`) start doesn't show the blank page the document
+     gets before it.
+2. **Images in headers and footers**, e.g. a small logo beside the
+   institution name: an image run in the running slots (sized in pt), with
+   rules for where it's allowed; studio: Header & Footer tab › Image.
+3. **`asset` fields** (an author's per-document logo or signature): an
+   upload control in the editor's Details tab, and rendering wherever the
+   field appears (an image line bound to a field, header/footer slots).
+4. **Repeatable fields** (one field, 1–n values with a template-set
+   maximum), e.g. a report's authors, 1 to 6: the template declares the
+   min/max on the field; the editor's Details tab adds and removes entries
+   up to the limit; field checks and publish validation enforce the bounds;
+   the template places the values (one line each, or joined like
+   "A, B and C") on the cover, in field tables and in headers/footers.
+5. **Template-built layouts for generated pages (TOC, list of figures,
+   list of tables).** Today an entry is one line of label runs, an optional
+   leader and the page number (`GeneratedEntrySpec`). The template author
+   should be able to lay entries out as columns in the studio, for example:
+   - a serial-number column (1, 2, 3… across the list, separate from the
+     figure/section number);
+   - the figure number in its own column;
+   - a serial number in one column, figure number + caption together in
+     the next, then the page number.
+   Each column picks its content (serial number, number, caption/title,
+   page number, literal text), width and alignment; optional column
+   headings (e.g. "S. No.", "Title", "Page"). The resolver, the paged
+   renderer and the studio (visual and form modes) all need it, and the
+   canvas should paginate it like the preview.
+6. **Line leader for generated pages.** Next to `"dots"` and `"none"`, add a
+   solid-line leader to the page number (`leader: "line"`), for TOC, list of
+   figures and list of tables, selectable in the studio.
+7. **Author-chosen image size.** A slider on the editor's figure card
+   sets the image's width (a % of the text width). A template can't
+   enforce a single size, because the right width depends on the image.
+   This is a deliberate exception to "the template owns every visual
+   decision", so record it in GOALS.md §3 and SCHEMA.md when it's built.
+   Store the width on the figure block (e.g. `attrs.width`), not in
+   Lexical state. The template keeps the default and may set bounds
+   (min/max, or steps) on the figure rule; the resolver clamps the width
+   to those bounds and warns when it does, and both renderers apply it
+   through the one style mapping.
 
 ### Post-MVP
 
@@ -570,7 +822,6 @@ inspired by [template-authoring-ui.png](template-authoring-ui.png):
   server-side provisioning and an update validator.
 - Annotations and suggestions.
 - A template-authoring UI (started: see Template studio above).
-- Asset upload.
 - DOCX export.
 - More macros.
 - Footnote numbering and placement (footnotes currently render inline).
@@ -590,8 +841,12 @@ inspired by [template-authoring-ui.png](template-authoring-ui.png):
   isn't built; the page map has what it needs.
 
 - **Footnotes** resolve but render inline, with no numbering or placement.
-- **Figures** created from the palette get `assetId: "ast_pending"` until there's an
-  upload flow. A requirable "asset" part is a natural follow-up.
+- **Figures** start as `assetId: "ast_pending"` until the author uploads an image in
+  the figure card (button or drop). A requirable "asset" part is a natural
+  follow-up; assets aren't garbage-collected, have no width/height recorded,
+  and a template's image watermark only shows in documents of the template's
+  workspace (system templates can't hold uploads). Images are streamed
+  through the app (after its access check), not served from presigned URLs.
 - **Abbreviation first-use expansion** in running text ("Convolutional Neural Network
   (CNN)") is meant to be a template rule; it isn't built.
 - **Running headers** with per-page computed content other than the page number (e.g.

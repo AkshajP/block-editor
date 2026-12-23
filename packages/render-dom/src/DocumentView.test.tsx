@@ -184,7 +184,7 @@ describe("DocumentView × resolver × core/base@1", () => {
   const doc = resolve(content, { title: [{ text: "T" }] }, CORE_BASE);
 
   it("renders numbered headings, captions, and refs end to end", () => {
-    const { container } = render(<DocumentView doc={doc} />);
+    const { container } = render(<DocumentView doc={doc} assetUrl={(id) => `/api/assets/${id}`} />);
 
     expect(container.querySelector('[data-block-id="blk_intro"] > h1')?.textContent).toBe("1  Introduction");
     expect(container.querySelector('[data-block-id="blk_arch"] > h2')?.textContent).toBe("1.1  Architecture");
@@ -196,6 +196,7 @@ describe("DocumentView × resolver × core/base@1", () => {
     expect(caption?.querySelector("em")?.textContent).toBe("stack");
     // caption is below the image per core-base
     expect(caption?.previousElementSibling?.tagName).toBe("IMG");
+    expect(caption?.previousElementSibling?.getAttribute("src")).toBe("/api/assets/ast_a");
   });
 });
 
@@ -325,6 +326,50 @@ describe("DocumentView × report template regions", () => {
     expect(table.style.width).toBe("100%");
     expect(table.style.fontSize).toBe("");
     expect(table.querySelector("caption")!.style.fontSize).toBe("9pt");
+  });
+
+  it("renders table headings and column widths (core-base)", () => {
+    const p = (id: string, text: string) => ({ id, type: "paragraph", attrs: {}, text: [{ text }] });
+    const row = (id: string, cells: string[]) => ({
+      id,
+      type: "tableRow",
+      attrs: {},
+      children: cells.map((t, i) => ({ id: `${id}_${i}`, type: "tableCell", attrs: {}, children: [p(`${id}_${i}_p`, t)] })),
+    });
+    const content = {
+      schemaVersion: 1,
+      regions: {
+        front: {
+          blocks: [
+            {
+              id: "blk_t",
+              type: "table",
+              attrs: {
+                title: [{ text: "Scores" }],
+                numbered: true,
+                header: "both",
+                columns: 2,
+                cols: [{ width: 3 }, { width: 1, numeric: true }],
+              },
+              children: [row("blk_r0", ["Model", "BLEU"]), row("blk_r1", ["Base", "31.2"]), row("blk_r2", ["Big", "33.0"])],
+            },
+          ],
+        },
+      },
+    } as unknown as ContentDoc;
+    const { container } = render(<DocumentView doc={resolve(content, { title: [{ text: "T" }] }, CORE_BASE)} />);
+    const table = container.querySelector<HTMLElement>('[data-block-id="blk_t"]')!;
+    expect([...table.querySelectorAll("col")].map((c) => c.style.width)).toEqual(["75%", "25%"]);
+    expect([...table.querySelectorAll("thead th")].map((c) => [c.getAttribute("scope"), c.textContent])).toEqual([
+      ["col", "Model"],
+      ["col", "BLEU"],
+    ]);
+    const body = [...table.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => `${c.tagName}:${c.getAttribute("scope") ?? ""}`));
+    expect(body).toEqual([
+      ["TH:row", "TD:"],
+      ["TH:row", "TD:"],
+    ]);
+    expect(table.querySelector<HTMLElement>("tbody td")!.style.textAlign).toBe("right");
   });
 
   it("renders a field table line as label and value rows", () => {

@@ -169,8 +169,7 @@ interface SectionBlock {
     numbered: boolean;        // "Acknowledgements" => false
     tocDepthOverride?: number;
     labelKey?: string;        // stable cross-reference target, e.g. "ch:method"
-    variant?: string;         // template-declared kind, e.g. "chapter" (§3.6)
-  };
+  };                          // no variant: a section's type comes from its level (§3.9)
   children: Block[];          // nesting depth IS the outline level
 }
 
@@ -220,10 +219,17 @@ interface GeneratedBlock {        // placeholder; content materialized by resolv
 }
 ```
 
-Every authorable block (section, paragraph, list, figure, table, equation, quote,
-code) may carry `attrs.variant`. A variant is a **name**, not a look. It selects the
-template's `blocks["<type>#<variant>"]` rule and palette entry. A variant no rule
-knows renders as the plain base type, with a diagnostic.
+Every authorable block except a section (paragraph, list, figure, table, equation,
+quote, code) may carry `attrs.variant`. A variant is a **name**, not a look. It
+selects the template's `blocks["<type>#<variant>"]` rule and palette entry. A
+variant no rule knows renders as the plain base type, with a diagnostic.
+
+A **section stores no variant.** What it is (a Chapter, a Part, a plain heading)
+comes from where it sits: its template region's `levels` at its depth (§3.9). The
+resolver gives each section that variant before anything reads it, so rules,
+counters and palette matching see `section#chapter` exactly as for any other
+variant. An H1 in a thesis body is a Chapter by construction; there is no stray
+top-level heading to number beside the chapters.
 
 There is no page-break block. Where pages break is the template's job
 (`BlockRenderSpec.startOnPage`, §3.5).
@@ -331,6 +337,7 @@ interface TemplateSpec {
   generated: GeneratedSpec[];       // macros (contents, lists of figures, ...)
   authoring?: AuthoringSpec;        // which blocks the editor offers (§3.6)
   skeleton?: SkeletonEntry[];       // locked structure provisioned into documents (§3.8)
+  watermark?: WatermarkSpec | null; // on every page; a region's own replaces it (§3.7)
   onUnknownBlock: "error" | "fallbackParagraph";
 }
 ```
@@ -505,7 +512,7 @@ interface PaletteEntry {
   label: string;                  // "Image", "Chapter"
   base: "section" | "paragraph" | "list" | "figure" | "table"
       | "equation" | "quote" | "code" | "field";
-  variant?: string;               // written to attrs.variant; (base, variant) unique
+  variant?: string;               // written to attrs.variant (not for sections: §3.9); (base, variant) unique
   defaults?: Record<string, unknown>;   // semantic attrs only, e.g. { numbered: true }
   require?: ("title" | "text" | "alt" | "latex" | "code" | "children")[];
   marks?: "all" | Mark["t"][];    // author marks allowed in this block's text/title
@@ -552,17 +559,21 @@ interface RegionSpec {
   role?: "front" | "body" | "back";    // portability + predicates (§2.1, §3.2)
   lines?: TemplateLineSpec[];          // template-owned text: all of a template region; a content region's title block
   topLevel?: string[];                 // kind: "content" only — narrows §2.4's region row
+  levels?: string[];                   // kind: "content" only — section palette keys by level, from 1 (§3.9)
   pageNumbering: PageNumberingSpec | null;
   header?: RunningSlotsSpec | null;
   footer?: RunningSlotsSpec | null;
   border?: PageBorderSpec | null;
+  watermark?: WatermarkSpec | null;    // null: none here; absent: the document's
   startOnPage?: "next" | "recto";      // every region starts a new page; this picks which
 }
 
 type TemplateLineSpec =
   | { style?: string; runs: LabelRun[] }
   | { style?: string;                  // the table frame
-      fieldTable: { fields: string[]; labelStyle?: string; valueStyle?: string } };
+      fieldTable: { fields: string[]; labelStyle?: string; valueStyle?: string } }
+  | { style?: string;                  // aligns and spaces the image
+      image: { assetId: `ast_${string}`; width?: number } };   // width: % of the text width, default 30
 ```
 
 **Content vs. template regions.** A `"content"` region is an open container an
@@ -575,11 +586,13 @@ no `topLevel`. A content region may also have `lines`: a title block printed
 before the author's blocks on its first page (e.g. the title and fields table
 above "1 Introduction" in the target look).
 
-**Lines.** A line is either runs (literals and declared fields) or a
-`fieldTable`: one row per listed field, the row's label being the field's
-`label` and its value the field as displayed (date `format`s apply). `style`
-is the line's style, or the table frame's; `labelStyle` and `valueStyle` style
-the two columns.
+**Lines.** A line is runs (literals and declared fields), a `fieldTable` (one
+row per listed field, the row's label being the field's `label` and its value
+the field as displayed; date `format`s apply), or an `image` in the flow (a
+logo or crest on a cover or title block: an uploaded asset of the template's
+workspace, `width` a percentage of the text width, its height following the
+image). `style` is the line's style (for an image: its alignment and spacing),
+or the table frame's; `labelStyle` and `valueStyle` style the two columns.
 
 **Page numbering.**
 
@@ -620,6 +633,41 @@ region). `startOnPage` always starts the region on a new page; `"recto"`
 additionally forces it to a right-hand page — this is unconditional per
 region, unlike `BlockRenderSpec.startOnPage` (§3.5), which is opt-in per
 block.
+
+**Watermarks.**
+
+```ts
+interface WatermarkSpec {
+  items: WatermarkItem[];              // painted in order: later items sit on top
+}
+
+type WatermarkItem =
+  | (WatermarkPlacement & { text: string; style?: string })      // style: font, size, colour, weight
+  | (WatermarkPlacement & { image: { assetId: `ast_${string}`; width?: number } });  // width: % of page width, default 50
+
+interface WatermarkPlacement {
+  position?: "top-left" | "top" | "top-right" | "left" | "center" | "right"
+           | "bottom-left" | "bottom" | "bottom-right";            // on the text area; default "center"
+  offset?: { x?: number; y?: number };   // pt, right and down
+  rotate?: number;                       // degrees clockwise, -180–180, default 0
+  opacity?: number;                      // 0–1, default 0.15
+  layer?: "behind" | "front";            // under the text (default) or over it
+}
+```
+
+A watermark is a stack of items stamped on every page of a region, like
+blocks: text in a style of its own, or an uploaded image, each placed on the
+page's text area (its anchor point on the area's, nudged by `offset`, then
+turned), faded and layered on its own. Items paint in order, so text after an
+image sits on top of it (a logo with "CONFIDENTIAL" across it).
+`TemplateSpec.watermark` applies to every region; a region's own `watermark`
+replaces it there, and `null` turns it off for that region (e.g. the cover).
+Publish requires at least one item, non-empty text, and declared styles. The
+resolver puts the effective items, defaults filled in and styles resolved, on
+`ResolvedRegion.watermark` (empty text dropped); blank pages (inserted for a
+right-hand start) get none, like borders and running bands. An image's asset
+belongs to the template's workspace. One mapping places items in both the
+paged HTML and the studio canvas (`render-dom` `watermarkItemCss`).
 
 **Example** (abridged from `templates/report.ts`'s `REPORT_V1`: a template
 cover, roman-numbered prelims with an institution/page-number footer, a
@@ -689,7 +737,9 @@ A template can provision blocks every document must keep, e.g. a thesis's
   idempotent.
 - **Locked** means the author can't delete the block, change its type or
   variant, or — when the entry has a `title` — change its title. Its content
-  (children) stays the author's, and it can move.
+  (children) stays the author's, and it can move. A locked section's type is
+  its level's (§3.9), so moving it where its level means another entry (e.g.
+  a prelims Heading into a thesis body, where level 1 is Chapter) retypes it.
 - **Enforced** by `PUT /content` (`skeletonProblems` → 400 `locked structure`),
   and in the editor, which undoes any edit that breaks a locked block that was
   intact before it.
@@ -699,7 +749,57 @@ A template can provision blocks every document must keep, e.g. a thesis's
 - **Publish validation:** slots unique; the region declared and `kind:
   "content"`; the palette entry exists; `title` only on titled bases; the base
   allowed at the region's top level (`ALLOWED_CHILDREN.region` and
-  `topLevel`); the built block passes `BlockSchema`.
+  `topLevel`); a section entry is what the region's level 1 is (§3.9); the
+  built block passes `BlockSchema`.
+
+### 3.9 Section levels — a section's type comes from where it sits
+
+```ts
+interface RegionSpec {
+  // …
+  levels?: string[];   // section palette keys, from level 1: e.g. ["chapter"], ["part", "chapter"]
+}
+```
+
+A section's **type** (which section palette entry it is, so its variant, rules,
+numbering and allowed marks) is decided by the template from **where it sits**,
+never stored in the content: its template region's `levels` at its depth (1 for
+a top-level section). Depths past the list are the **plain section entry** (base
+`"section"`, no variant; "Heading" in `core-base@1`).
+
+```json
+{ "id": "main", "kind": "content", "levels": ["chapter"] }
+```
+
+Here every top-level section of the main matter is a Chapter and everything
+below is a Heading. A prelims region without `levels` keeps plain headings at
+level 1 (Abstract, Acknowledgements).
+
+- **No stray top-level headings.** "Bare H1" doesn't exist in a region whose
+  level 1 is Chapter; an author can't produce one, so nothing numbers beside
+  the chapters. An unnumbered top-level section (a Preface) is a Chapter with
+  `numbered: false`.
+- **One type per level per region.** Two kinds at one level in one region
+  (chapters interleaved with differently styled interludes) need an attribute
+  on the chapter, not a second type.
+- **Resolution** (`typeSections`, pure, after region layout) sets each
+  section's `attrs.variant` from its level before counters, rules, palette
+  matching, computed fields and macros run; a stored variant is overridden.
+- **The editor** (which holds sections as flat h1–h6 headings) derives each
+  heading's type from its re-nested depth and region. It offers a section
+  entry only where some level in reach is that entry (a Heading needs a
+  Chapter around it; a Chapter can't go in the prelims), inserts it at that
+  level (sibling of the current section, else a child, else shallower), and
+  changing a block's type moves it to that type's level. H1–H4 only allow
+  levels that keep the type.
+- **Template switches** keep depths, so a template that reads levels
+  differently changes what sections are (e.g. putting Part at level 1 turns
+  chapters into Parts). The switch review lists those changes
+  (`sectionTypeChanges`); there's no automatic level shift yet.
+- **Publish validation:** `levels` only on content regions and only with a
+  palette, at most 6 entries; each is a known palette entry with base
+  `"section"`, at one level only; every section entry with a variant is placed
+  by some region's `levels`.
 
 ---
 
@@ -1601,7 +1701,11 @@ Enforced by the Yjs update validator on write and re-checked at publish:
 3. Parent/child types obey §2.4 (`ALLOWED_CHILDREN.region` at the top level of
    every region); no cycles; `children` only on container types.
 4. `labelKey` unique within the document when present.
-5. `figure.attrs.assetId` references an `Asset` in the same workspace.
+5. `figure.attrs.assetId` references an `Asset` in the same workspace
+   (`"ast_pending"` until the author uploads one; renderers show a placeholder).
+   Assets are PNG, JPEG, GIF or WebP (told by their bytes), at most 10 MB,
+   content-addressed and never changed once stored (object storage, key
+   `assets/<workspaceId>/<sha256>`); the PDF embeds them.
 6. Every `RefAtom.target` resolves to an existing `labelKey` → else `UNRESOLVED_REF`.
 
 **Template (at publish)**
@@ -1620,7 +1724,10 @@ Enforced by the Yjs update validator on write and re-checked at publish:
 16. Region ids are unique.
 17. A `kind: "template"` region has `lines` and no `topLevel`; a `kind: "content"`
     region has no `lines`. (The two settings are mutually exclusive by kind.)
-18. `topLevel` lists only types in `ALLOWED_CHILDREN.region`.
+18. `topLevel` lists only types in `ALLOWED_CHILDREN.region`. `levels` (content
+    regions with a palette only) lists section palette entries, each at one
+    level, at most 6; every section entry with a variant is placed by some
+    region's `levels` (`validateLevels`, §3.9).
 19. Runs in `lines`/`header`/`footer` can't use `{ counter }` (running text is
     identical on every page); `{ field }` runs there must name a declared
     field, never `self.*`.

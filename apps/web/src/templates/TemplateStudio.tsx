@@ -12,11 +12,9 @@ import {
   ChevronRight,
   CircleAlert,
   Copy,
-  FileStack,
   FileText,
   GitBranch,
   Hash,
-  History,
   LayoutGrid,
   ListTree,
   Lock,
@@ -24,6 +22,7 @@ import {
   Palette,
   PanelRightClose,
   PanelRightOpen,
+  PenLine,
   Puzzle,
   Redo2,
   Ruler,
@@ -42,6 +41,8 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+import { CanvasEditor } from "./canvas";
+import { type CanvasSelection, canvasSelectionOf } from "./canvasModel";
 import { namesOf, StudioContext, type StudioEnv, type StudioFocus, useStudio } from "./context";
 import { Field, Select, TextInput } from "./controls";
 import { effectiveSpec, type Issue, issueCounts, issuePointer, recordOf, type RecordSection, type SectionId, SECTIONS, setRecordItem, specIssues } from "./model";
@@ -109,8 +110,8 @@ const SECTION_ICONS: Record<SectionId, LucideIcon> = {
   settings: Settings2,
 };
 
-type Tab = "overview" | "editor" | "versions" | "validation";
-type EditMode = "json" | "form";
+type Tab = "overview" | "editor" | "validation";
+type EditMode = "json" | "form" | "visual";
 
 const MACROS = listMacros().map((m) => m.name);
 
@@ -182,6 +183,7 @@ export function TemplateStudio(props: TemplateStudioProps) {
   const [mode, setMode] = useState<EditMode>("json");
   const [jsonView, setJsonView] = useState<"own" | "flat">("own");
   const [focus, setFocus] = useState<StudioFocus | null>(null);
+  const [canvasSel, setCanvasSel] = useState<CanvasSelection | null>(null);
   const [cursor, setCursor] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
   const [jumpNote, setJumpNote] = useState<{ text: string; override?: { section: RecordSection; key: string; pointer: string } } | null>(null);
@@ -299,8 +301,8 @@ export function TemplateStudio(props: TemplateStudioProps) {
   };
 
   const env: StudioEnv = useMemo(
-    () => ({ own, flat, parentFlat, parentName, readOnly: readOnly || !shapeOk, setOwn: history.set, issues, names: namesOf(flat), focus }),
-    [own, flat, parentFlat, parentName, readOnly, shapeOk, history.set, issues, focus]
+    () => ({ own, flat, parentFlat, parentName, readOnly: readOnly || !shapeOk, setOwn: history.set, issues, names: namesOf(flat), focus, assetOwner: persist ? { templateId: template.id } : null }),
+    [own, flat, parentFlat, parentName, readOnly, shapeOk, history.set, issues, focus, persist, template.id]
   );
   // The JSON Schema offers the names the spec declares; rebuilt when they change.
   const namesKey = JSON.stringify(env.names);
@@ -314,6 +316,11 @@ export function TemplateStudio(props: TemplateStudioProps) {
   const jumpTo = (p: string) => {
     setTab("editor");
     setJumpNote(null);
+    if (mode === "visual") {
+      const s = canvasSelectionOf(p, flat);
+      if (s) setCanvasSel(s);
+      return;
+    }
     if (mode === "form") {
       const loc = formLocationOf(p, flat);
       if (loc) {
@@ -347,10 +354,13 @@ export function TemplateStudio(props: TemplateStudioProps) {
   const onIssue = (issue: Issue) => {
     const p = issuePointer(issue, flat);
     if (mode === "json" && p !== null) return jumpTo(p);
+    const s = mode === "visual" && p !== null ? canvasSelectionOf(p, flat) : null;
+    if (s) return setCanvasSel(s);
+    if (mode === "visual" && issue.section) setMode("form");
     goto(issue.section);
   };
-  // The template line under the JSON cursor, outlined in the preview.
-  const cursorLine = /^\/regions\/(\d+)\/lines\/(\d+)/.exec(cursor);
+  // The template line under the JSON cursor (or selected on the canvas), outlined in the preview.
+  const cursorLine = mode === "visual" ? (canvasSel?.kind === "line" ? [cursor, String(flat.regions.findIndex((r) => r.id === canvasSel.region)), String(canvasSel.index)] : null) : /^\/regions\/(\d+)\/lines\/(\d+)/.exec(cursor);
   const cursorRegion = cursorLine ? flat.regions[Number(cursorLine[1])]?.id : undefined;
   const highlight = cursorLine && cursorRegion ? `[data-region="${cursorRegion}"] [data-region-line="${cursorLine[2]}"]` : null;
   const counts = issueCounts(issues);
@@ -373,14 +383,8 @@ export function TemplateStudio(props: TemplateStudioProps) {
 
   return (
     <StudioContext.Provider value={env}>
-      <div className="flex h-screen bg-neutral-50 text-neutral-900" data-template-studio="" data-read-only={readOnly}>
-        <AppSidebar
-          onJson={() => {
-            setTab("editor");
-            setMode("json");
-          }}
-        />
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen flex-col bg-neutral-50 text-neutral-900" data-template-studio="" data-read-only={readOnly}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* breadcrumbs */}
           <div className="flex items-center gap-1.5 border-b bg-white px-6 py-2.5 text-sm text-neutral-500">
             <Link href="/templates" className="hover:text-neutral-800">
@@ -478,7 +482,6 @@ export function TemplateStudio(props: TemplateStudioProps) {
             <nav className="mt-3 flex gap-1" role="tablist">
               <TabButton id="overview" tab={tab} setTab={setTab} icon={LayoutGrid} label="Overview" />
               <TabButton id="editor" tab={tab} setTab={setTab} icon={FileText} label="Editor" />
-              <TabButton id="versions" tab={tab} setTab={setTab} icon={History} label="Versions" count={versions.length} />
               <TabButton id="validation" tab={tab} setTab={setTab} icon={CircleAlert} label="Validation" count={issues.length} tone={issues.length ? "error" : undefined} />
             </nav>
           </header>
@@ -493,7 +496,9 @@ export function TemplateStudio(props: TemplateStudioProps) {
                       ? "grid-cols-[14rem_minmax(0,1fr)_minmax(22rem,30rem)]"
                       : "grid-cols-[14rem_minmax(0,1fr)]"
                     : showPreview
-                      ? "grid-cols-[minmax(0,1fr)_minmax(24rem,34rem)]"
+                      ? mode === "visual"
+                        ? "grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)]"
+                        : "grid-cols-[minmax(0,1fr)_minmax(24rem,34rem)]"
                       : "grid-cols-[minmax(0,1fr)]"
                 )}
               >
@@ -527,6 +532,7 @@ export function TemplateStudio(props: TemplateStudioProps) {
                       options={[
                         { value: "json", label: "JSON", icon: Braces },
                         { value: "form", label: "Form", icon: LayoutGrid },
+                        { value: "visual", label: "Visual", icon: PenLine, title: "Edit the template on its pages, with a ribbon" },
                       ]}
                       name="mode"
                     />
@@ -573,13 +579,17 @@ export function TemplateStudio(props: TemplateStudioProps) {
                       </button>
                     </div>
                   )}
-                  {mode === "form" && !shapeOk && (
+                  {(mode === "form" || mode === "visual") && !shapeOk && (
                     <div className="border-b bg-amber-50 px-3 py-1.5 text-xs text-amber-900" data-shape-note="">
-                      The spec doesn’t match the schema, so the forms show the last valid version, read-only. Fix it in JSON (see the issues).
+                      The spec doesn’t match the schema, so the {mode === "form" ? "forms show" : "pages show"} the last valid version, read-only. Fix it in JSON (see the issues).
                     </div>
                   )}
                   <div className="min-h-0 flex-1">
-                    {mode === "json" ? (
+                    {mode === "visual" ? (
+                      <SectionBoundary key="visual">
+                        <CanvasEditor sel={canvasSel} onSelect={setCanvasSel} />
+                      </SectionBoundary>
+                    ) : mode === "json" ? (
                       jsonView === "own" ? (
                         <SpecEditor
                           key="own"
@@ -621,7 +631,7 @@ export function TemplateStudio(props: TemplateStudioProps) {
                 </main>
                 {showPreview && (
                   <div className="flex min-h-0 flex-col border-l">
-                    <StudioPreview flat={flat} onDiagnostics={setSampleDiagnostics} onJump={jumpTo} highlight={mode === "json" ? highlight : null} />
+                    <StudioPreview flat={flat} onDiagnostics={setSampleDiagnostics} onJump={jumpTo} highlight={mode !== "form" ? highlight : null} />
                     <button type="button" className="flex items-center justify-center gap-1 border-t bg-white py-1 text-xs text-neutral-500 hover:bg-neutral-50" onClick={() => setShowPreview(false)}>
                       <PanelRightClose className="size-3.5" /> Hide preview
                     </button>
@@ -643,11 +653,6 @@ export function TemplateStudio(props: TemplateStudioProps) {
                 onValidation={() => setTab("validation")}
                 onNewVersion={newVersion}
               />
-            )}
-            {tab === "versions" && (
-              <div className="h-full overflow-y-auto p-6">
-                <VersionsCard template={template} versions={versions} current={version} canEdit={props.canEdit && persist} onNewVersion={newVersion} hasDraft={!!draft} big />
-              </div>
             )}
             {tab === "validation" && (
               <div className="h-full overflow-y-auto p-6">
@@ -702,30 +707,6 @@ export function TemplateStudio(props: TemplateStudioProps) {
         </DialogContent>
       </Dialog>
     </StudioContext.Provider>
-  );
-}
-
-function AppSidebar({ onJson }: { onJson: () => void }) {
-  return (
-    <aside className="flex w-56 shrink-0 flex-col bg-[#0f1f3d] text-slate-200">
-      <div className="flex items-center gap-2.5 px-5 py-4 text-base font-semibold text-white">
-        <FileStack className="size-5" />
-        Template Studio
-      </div>
-      <nav className="flex flex-col gap-0.5 px-3 text-sm">
-        <Link href="/templates" className="flex items-center gap-2.5 rounded-md bg-white/10 px-3 py-2 text-white">
-          <LayoutGrid className="size-4" /> Templates
-        </Link>
-        <Link href="/" className="flex items-center gap-2.5 rounded-md px-3 py-2 hover:bg-white/5">
-          <FileText className="size-4" /> Documents
-        </Link>
-      </nav>
-      <div className="mt-auto flex flex-col gap-0.5 px-3 pb-4 text-sm">
-        <button type="button" className="flex items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-white/5" onClick={onJson}>
-          <Braces className="size-4" /> JSON (Raw Spec)
-        </button>
-      </div>
-    </aside>
   );
 }
 
@@ -812,9 +793,9 @@ function IssueList({ issues, sample, onIssue, compact }: { issues: Issue[]; samp
   );
 }
 
-function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Card({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="flex flex-col rounded-lg border bg-white">
+    <section className={cn("flex flex-col rounded-lg border bg-white", className)}>
       <div className="flex items-center justify-between border-b px-4 py-3">
         <h2 className="text-base font-semibold">{title}</h2>
         {action}
@@ -906,7 +887,7 @@ function Overview({
           </dl>
         )}
       </Card>
-      <VersionsCard template={template} versions={versions} current={current} canEdit={canEdit} onNewVersion={onNewVersion} hasDraft={versions.some((v) => v.status === "DRAFT")} />
+      <VersionsCard template={template} versions={versions} current={current} canEdit={canEdit} onNewVersion={onNewVersion} hasDraft={versions.some((v) => v.status === "DRAFT")} big className="col-span-2" />
       <Card title="Inheritance" action={<button type="button" className="h-7 rounded-md border px-2 text-xs" onClick={() => onGoto("settings")}>Edit</button>}>
         {parentName ? (
           <div className="flex flex-col gap-3 text-sm">
@@ -967,6 +948,7 @@ function VersionsCard({
   onNewVersion,
   hasDraft,
   big,
+  className,
 }: {
   template: StudioTemplate;
   versions: StudioVersion[];
@@ -975,10 +957,12 @@ function VersionsCard({
   onNewVersion: (from?: number) => void;
   hasDraft: boolean;
   big?: boolean;
+  className?: string;
 }) {
   return (
     <Card
       title="Versions"
+      className={className}
       action={
         canEdit &&
         !hasDraft && (
@@ -988,7 +972,7 @@ function VersionsCard({
         )
       }
     >
-      <table className={cn("w-full text-sm", big && "max-w-4xl")} data-versions="">
+      <table className="w-full text-sm" data-versions="">
         <thead className="text-left text-xs text-neutral-500">
           <tr>
             <th className="pb-2 font-medium">Version</th>

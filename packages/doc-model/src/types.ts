@@ -45,10 +45,6 @@ export interface SectionBlock {
     numbered: boolean;
     tocDepthOverride?: number;
     labelKey?: string;
-    /** Template-declared variant (e.g. "chapter", "wide"): selects the
-     * template's `blocks["<type>#<variant>"]` rule and palette entry. Carries
-     * no presentation itself. */
-    variant?: string;
     /** Set on a block the template provisioned as part of its locked
      * skeleton (`TemplateSpec.skeleton`): authors can't delete it, change
      * its type, or (if the template fixes one) its title. Only the slot's
@@ -63,7 +59,11 @@ export interface ParagraphBlock {
   type: "paragraph";
   attrs: {
     role?: "body" | "abstract" | "epigraph" | "note";
-    variant?: string; // see SectionBlock.attrs.variant
+    /** Template-declared variant (e.g. "wide"): selects the template's
+     * `blocks["<type>#<variant>"]` rule and palette entry. Carries no
+     * presentation itself. Sections have none: their variant comes from
+     * where they sit (the template region's `levels`). */
+    variant?: string;
     slot?: string; // see SectionBlock.attrs.slot
   };
   text: Inline[];
@@ -74,7 +74,7 @@ export interface ListBlock {
   type: "list";
   attrs: {
     ordered: boolean;
-    variant?: string; // see SectionBlock.attrs.variant
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
   children: Block[]; // ListItemBlock[]
@@ -96,7 +96,7 @@ export interface FigureBlock {
     alt: string;
     numbered: boolean;
     labelKey?: string;
-    variant?: string; // see SectionBlock.attrs.variant
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
 }
@@ -108,12 +108,27 @@ export interface TableBlock {
     title: Inline[];
     numbered: boolean;
     labelKey?: string;
-    header: "none" | "firstRow";
+    /** Which cells are headings: the first row (column headings), the first
+     * column (row headings), both, or none. */
+    header: TableHeader;
     columns: number;
-    variant?: string; // see SectionBlock.attrs.variant
+    /** Per-column settings, one entry per column when present. */
+    cols?: TableColumn[];
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
   children: Block[]; // TableRowBlock[]
+}
+
+export type TableHeader = "none" | "firstRow" | "firstColumn" | "both";
+
+/** One column's settings. `width` is a relative weight (the author's
+ * share of the table's width, any positive scale; renderers normalise);
+ * `numeric` says the column holds numbers, and the template decides what
+ * that looks like (e.g. right-aligned). */
+export interface TableColumn {
+  width?: number;
+  numeric?: boolean;
 }
 
 export interface TableRowBlock {
@@ -137,7 +152,7 @@ export interface EquationBlock {
     latex: string;
     numbered: boolean;
     labelKey?: string;
-    variant?: string; // see SectionBlock.attrs.variant
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
 }
@@ -147,7 +162,7 @@ export interface QuoteBlock {
   type: "quote";
   attrs: {
     attribution?: string;
-    variant?: string; // see SectionBlock.attrs.variant
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
   children: Block[];
@@ -159,7 +174,7 @@ export interface CodeBlock {
   attrs: {
     language?: string;
     code: string;
-    variant?: string; // see SectionBlock.attrs.variant
+    variant?: string; // see ParagraphBlock.attrs.variant
     slot?: string; // see SectionBlock.attrs.slot
   };
 }

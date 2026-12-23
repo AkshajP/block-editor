@@ -2,15 +2,17 @@
  * The in-page half of paged rendering, shipped inside the HTML as a plain
  * script (no imports, ES2017) so the PDF (Puppeteer) and the live preview
  * (iframe) run exactly the same code. It configures the Paged.js polyfill
- * so it honours the template's inline page breaks and, once pagination is
- * done:
+ * so it honours the template's inline page breaks and repeats a split
+ * table's header row on each page it continues onto, and, once pagination
+ * is done:
  *
  *  1. tags each page with its region (`data-page-region`): the region whose
  *     content is on it; a page without content (blank, inserted for a
  *     right-hand start) belongs to the region before it;
  *  2. records the page each block starts on;
  *  3. injects the region's running header/footer bands into the page
- *     margins (from `<template data-band>` in the head);
+ *     margins (from `<template data-band>` in the head), and its watermark
+ *     into the sheet (`<template data-watermark-for>`);
  *  4. publishes the `PageLayout` as `window.__pagedLayout` and, inside an
  *     iframe, posts `{ type: "paged:layout", token, layout }` to the parent
  *     (`token` from `PagedHtmlOptions`).
@@ -69,6 +71,9 @@ export const PAGED_RUNTIME = String.raw`
         var host = page.querySelector(kind === "header" ? ".pagedjs_margin-top" : ".pagedjs_margin-bottom");
         if (template && host) host.appendChild(template.content.cloneNode(true));
       });
+      var mark = document.querySelector('template[data-watermark-for="' + info.region + '"]');
+      var sheet = page.querySelector(".pagedjs_sheet");
+      if (mark && sheet) sheet.appendChild(mark.content.cloneNode(true));
     });
   }
 
@@ -80,9 +85,39 @@ export const PAGED_RUNTIME = String.raw`
     window.__pagedLabelled = true;
   };
 
+  // A table that continues onto another page repeats its header row (and
+  // keeps its column widths) there. Paged.js rebuilds a split table from a
+  // shallow copy, so when the first row of a continuation renders, copy the
+  // source table's <colgroup> and <thead> in before the layout measures it.
+  function repeatTableHeads() {
+    var Paged = window.Paged;
+    if (!Paged || !Paged.Handler || !Paged.registerHandlers) return;
+    function copyOf(el) {
+      var copy = el.cloneNode(true);
+      each(copy.querySelectorAll("[id]"), function (x) { x.removeAttribute("id"); });
+      return copy;
+    }
+    class RepeatTableHeads extends Paged.Handler {
+      renderNode(clone, node) {
+        var el = clone && (clone.nodeType === 1 ? clone : clone.parentElement);
+        var table = el && el.closest("table[data-split-from]");
+        if (!table || table.querySelector(":scope > thead")) return;
+        var source = node && (node.nodeType === 1 ? node : node.parentElement);
+        var sourceTable = source && source.closest("table");
+        if (!sourceTable) return;
+        var head = sourceTable.querySelector(":scope > thead");
+        var cols = sourceTable.querySelector(":scope > colgroup");
+        var body = table.querySelector(":scope > tbody");
+        if (head && body) table.insertBefore(copyOf(head), body);
+        if (cols && !table.querySelector(":scope > colgroup")) table.insertBefore(copyOf(cols), table.firstChild);
+      }
+    }
+    Paged.registerHandlers(RepeatTableHeads);
+  }
+
   window.PagedConfig = {
     auto: true,
-    before: function () { inlineBreaks(); },
+    before: function () { inlineBreaks(); repeatTableHeads(); },
     after: function () {
       var layout = collectLayout();
       injectBands(layout);

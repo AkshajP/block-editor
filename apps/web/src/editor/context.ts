@@ -4,6 +4,8 @@ import type { Diagnostic, ResolveResult } from "@block-editor/resolver";
 import type { TemplateSpec } from "@block-editor/template";
 import { createContext, useContext } from "react";
 
+import type { AssetOwner } from "@/lib/assetClient";
+
 /** What decorators and the toolbar need from the document around them. */
 export interface EditorEnv {
   spec: TemplateSpec;
@@ -15,6 +17,8 @@ export interface EditorEnv {
    * ("Figure 2", "Section 1.2"), for the ref picker and ref chips. */
   labels: Map<string, string>;
   readOnly: boolean;
+  /** Where image uploads go (null in the dev harness: kept in the page). */
+  assetOwner: AssetOwner;
 }
 
 export const EditorEnvContext = createContext<EditorEnv | null>(null);

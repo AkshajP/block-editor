@@ -125,4 +125,10 @@ describe("ContentDocSchema", () => {
     const parsed = ContentDocSchema.parse({ schemaVersion: 1, regions: { main: { blocks: [figure] } } });
     expect(parsed.regions.main.blocks[0].attrs).toEqual({ assetId: "ast_1", title: [], alt: "", numbered: true, variant: "wide" });
   });
+
+  it("stores no section variant: a section's type comes from where it sits", () => {
+    const section = { id: "blk_s", type: "section", attrs: { title: [], numbered: true, variant: "chapter" }, children: [] };
+    const parsed = ContentDocSchema.parse({ schemaVersion: 1, regions: { main: { blocks: [section] } } });
+    expect(parsed.regions.main.blocks[0].attrs).toEqual({ title: [], numbered: true });
+  });
 });

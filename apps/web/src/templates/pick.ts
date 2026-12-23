@@ -179,13 +179,14 @@ export interface FormLocation {
   section: SectionId;
   key?: string;
   /** Regions: which detail tab. */
-  tab?: "general" | "lines" | "numbering" | "running" | "border";
+  tab?: "general" | "lines" | "numbering" | "running" | "border" | "watermark";
 }
 
 export function formLocationOf(p: string, spec: TemplateSpec): FormLocation | null {
   const [head, a, b] = pointerSegments(p);
   switch (head) {
     case "page":
+    case "watermark":
       return { section: "page" };
     case "fields":
     case "styles":
@@ -197,7 +198,7 @@ export function formLocationOf(p: string, spec: TemplateSpec): FormLocation | nu
       return { section: "palette", key: b };
     case "regions": {
       const region = spec.regions[Number(a)];
-      const tab = b === "lines" ? "lines" : b === "header" || b === "footer" ? "running" : b === "border" ? "border" : b === "pageNumbering" ? "numbering" : "general";
+      const tab = b === "lines" ? "lines" : b === "header" || b === "footer" ? "running" : b === "border" ? "border" : b === "watermark" ? "watermark" : b === "pageNumbering" ? "numbering" : "general";
       return { section: "regions", key: region?.id, tab };
     }
     case "generated":

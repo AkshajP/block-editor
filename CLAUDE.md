@@ -17,10 +17,11 @@ block-editor/
 │   ├── render-dom/          # ResolveResult → React; paged HTML (Paged.js) for preview + PDF
 │   ├── render-pdf/          # paged HTML → PDF (Puppeteer), pass 2
 │   ├── fonts/               # bundled template fonts (closed set), @font-face, files
+│   ├── storage/             # object store (S3 API; MinIO in dev) for images and PDFs
 │   ├── db/                  # Prisma schema, migrations, seed
 │   ├── auth/, authz/        # NextAuth + Keycloak; policies and permissions
 │   └── collab-server/       # legacy Yjs WebSocket server (not wired to the new model)
-├── docker-compose.yml       # PostgreSQL 16 + PgAdmin 4
+├── docker-compose.yml       # PostgreSQL 16, PgAdmin 4, Keycloak, MinIO
 ├── pnpm-workspace.yaml
 └── turbo.json
 ```
@@ -49,7 +50,7 @@ Managed with **pnpm workspaces + Turborepo**.
 - `packages/doc-model/src/types.ts` — content model (`ContentDoc`, regions, blocks, inlines)
 - `packages/template/src/types.ts` — `TemplateSpec` (regions, rules, generated pages, authoring palette)
 - `packages/template/src/core-base.ts`, `templates/thesis.ts`, `templates/report.ts` — system templates
-- `packages/template/src/skeleton.ts` — locked skeleton (provision, check, publish validation); `fields.ts` — field value checks
+- `packages/template/src/skeleton.ts` — locked skeleton (provision, check, publish validation); `levels.ts` — section types by level (`RegionSpec.levels`); `fields.ts` — field value checks
 - `packages/resolver/src/resolve.ts` — the resolver; `types.ts` — `ResolveResult` and diagnostics
 - `packages/macros/src/registry.ts` — generated-page macros (add new ones here)
 - `packages/render-dom/src/DocumentView.tsx` — block renderer; `src/paged/` — the one paged pipeline (HTML, runtime, pass-2 loop, preview iframe host)
@@ -59,18 +60,18 @@ Managed with **pnpm workspaces + Turborepo**.
 - `packages/lexical-adapter/src/convert.ts` — content ↔ Lexical mapping
 - `apps/web/src/app/api/documents/[id]/` — content, fields, template (switch), resolve, pdf, snapshots routes
 - `apps/web/src/lib/templates.ts` — available templates, provisioning, macro set (server)
-- `apps/web/src/templates/TemplateStudio.tsx` — the template studio (`/templates/[id]`); `model.ts` (inheritance, validation), `records.tsx`/`structure.tsx` (section editors); `SpecEditor.tsx` (the JSON editor), `pick.ts` (preview click → spec pointers); server side in `src/lib/templateStudio.ts` and `app/api/templates/`
+- `apps/web/src/templates/TemplateStudio.tsx` — the template studio (`/templates/[id]`); `model.ts` (inheritance, validation), `records.tsx`/`structure.tsx` (section editors); `SpecEditor.tsx` (the JSON editor), `canvas.tsx`/`canvasModel.ts` (the visual, Word-like editor with automatic styles), `pick.ts` (preview click → spec pointers); server side in `src/lib/templateStudio.ts` and `app/api/templates/`
 
 ## Running the Project
 
 ```bash
-pnpm docker:up   # start Postgres + PgAdmin
+pnpm docker:up   # start Postgres, PgAdmin, Keycloak, MinIO
 pnpm dev         # all workspaces in parallel
 pnpm build
 pnpm test
 ```
 
-Default ports: frontend `3000`, collab server `1234`, Postgres `5432`, PgAdmin `5050`.
+Default ports: frontend `3000`, collab server `1234`, Postgres `5432`, PgAdmin `5050`, Keycloak `8080`, MinIO `9000` (console `9001`).
 
 ## Architectural Notes
 

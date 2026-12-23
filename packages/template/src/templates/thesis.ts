@@ -6,7 +6,8 @@ import type { TemplateSpec } from "../types";
  *    prelims (i, ii, …), main (1, 2, …; chapters start recto), and end
  *    matter that continues the main numbering;
  *  - switches on every MVP macro (contents, figures, tables, abbreviations);
- *  - adds a "Chapter" block: a centred title that always starts on a new
+ *  - adds a "Chapter" block: every top-level section in the main matter is
+ *    one (`levels`), a centred title that always starts on a new
  *    right-hand page, labelled "Chapter N" in italics. Authors can't apply
  *    marks to a chapter title, so the template alone decides how it looks;
  *  - requires every image to have a caption and alt text;
@@ -55,6 +56,7 @@ export const THESIS_V1: TemplateSpec = {
       kind: "content",
       role: "body",
       topLevel: ["section"],
+      levels: ["chapter"],
       pageNumbering: { numeral: "decimal", start: 1 },
       footer: { style: "footer", left: [{ field: "institution" }], right: [{ pageNumber: true }] },
       startOnPage: "recto",

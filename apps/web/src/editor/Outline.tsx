@@ -10,7 +10,7 @@ function titleText(inlines: ResolvedInline[] | undefined): string {
     .join("");
 }
 
-interface OutlineItem {
+export interface OutlineItem {
   id: string;
   text: string;
   children: OutlineItem[];
@@ -26,8 +26,19 @@ function sections(blocks: ResolvedBlock[]): OutlineItem[] {
     });
 }
 
-function Item({ item, onSelect }: { item: OutlineItem; onSelect: (id: string) => void }) {
+/** Each region's section tree, by region id. */
+export function outlineSections(result: ResolveResult | null): Map<string, OutlineItem[]> {
+  return new Map((result?.regions ?? []).map((r) => [r.id, sections(r.blocks)]));
+}
+
+/** Section ids in document order (depth first). */
+export function flattenOutline(items: OutlineItem[]): string[] {
+  return items.flatMap((i) => [i.id, ...flattenOutline(i.children)]);
+}
+
+function Item({ item, active, onSelect }: { item: OutlineItem; active: string | null; onSelect: (id: string) => void }) {
   const [open, setOpen] = useState(true);
+  const current = item.id === active;
   return (
     <li>
       <div className="flex items-start gap-1">
@@ -38,14 +49,20 @@ function Item({ item, onSelect }: { item: OutlineItem; onSelect: (id: string) =>
         ) : (
           <span className="w-4 shrink-0" />
         )}
-        <button type="button" className="truncate text-left hover:text-neutral-950" title={item.text} onClick={() => onSelect(item.id)}>
+        <button
+          type="button"
+          className={`truncate text-left hover:text-neutral-950 ${current ? "font-semibold text-neutral-950" : ""}`}
+          title={item.text}
+          aria-current={current ? "location" : undefined}
+          onClick={() => onSelect(item.id)}
+        >
           {item.text}
         </button>
       </div>
       {open && item.children.length > 0 && (
         <ul className="ml-3">
           {item.children.map((c) => (
-            <Item key={c.id} item={c} onSelect={onSelect} />
+            <Item key={c.id} item={c} active={active} onSelect={onSelect} />
           ))}
         </ul>
       )}
@@ -53,23 +70,54 @@ function Item({ item, onSelect }: { item: OutlineItem; onSelect: (id: string) =>
   );
 }
 
-/** The resolved section tree (numbers as the template prints them). */
-export function Outline({ result, onSelect }: { result: ResolveResult | null; onSelect: (id: string) => void }) {
-  const regions = (result?.regions ?? []).map((r) => ({ id: r.id, label: r.label, items: sections(r.blocks) })).filter((r) => r.items.length);
+/**
+ * The document's regions in template order with their section trees
+ * (numbers as the template prints them). Regions set entirely by the
+ * template have nothing to edit, so they're listed but disabled.
+ */
+export function Outline({
+  regions,
+  sections,
+  active,
+  onSelectRegion,
+  onSelectSection,
+}: {
+  regions: { id: string; label: string; editable: boolean }[];
+  sections: Map<string, OutlineItem[]>;
+  /** The region and section in view in the editor. */
+  active: { region: string | null; section: string | null };
+  onSelectRegion: (id: string) => void;
+  onSelectSection: (id: string) => void;
+}) {
   return (
     <nav aria-label="Outline" className="text-sm text-neutral-700">
-      <div className="mb-2 font-semibold text-neutral-900">Outline</div>
-      {regions.length === 0 && <div className="text-neutral-400">No headings yet</div>}
-      {regions.map((r) => (
-        <div key={r.id} className="mb-3">
-          <div className="mb-1 text-xs uppercase tracking-wide text-neutral-400">{r.label}</div>
-          <ul className="space-y-1" data-outline-region={r.id}>
-            {r.items.map((item) => (
-              <Item key={item.id} item={item} onSelect={onSelect} />
-            ))}
-          </ul>
-        </div>
-      ))}
+      {regions.map((r) => {
+        const items = sections.get(r.id) ?? [];
+        const current = r.editable && r.id === active.region;
+        return (
+          <div key={r.id} className="mb-3">
+            <button
+              type="button"
+              className={`mb-1 block text-left text-xs uppercase tracking-wide disabled:cursor-default ${
+                !r.editable ? "text-neutral-300" : current ? "font-semibold text-neutral-700" : "text-neutral-400 hover:text-neutral-700"
+              }`}
+              disabled={!r.editable}
+              title={r.editable ? undefined : "Set by the template"}
+              data-outline-region={r.id}
+              onClick={() => onSelectRegion(r.id)}
+            >
+              {r.label}
+            </button>
+            {r.editable && items.length > 0 && (
+              <ul className="space-y-1">
+                {items.map((item) => (
+                  <Item key={item.id} item={item} active={active.section} onSelect={onSelectSection} />
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }

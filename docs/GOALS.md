@@ -133,6 +133,12 @@ Status markers: ✅ built · 🟡 partly built · ⬜ not started · 🔜 post-M
    types, never new content types, so content stays portable across templates.
 4. ✅ **Top-level rules.** A template can say which blocks may sit at the top of a
    region (e.g. the main report holds only chapters/sections).
+5. ✅ **Section types by level.** A template decides what a section is from where it
+   sits: in a thesis's main matter every top-level section is a Chapter, and
+   everything below is a heading numbered within it ("1.1"). An author can't
+   create a stray top-level heading that numbers beside the chapters. Adding a
+   level (e.g. Part above Chapter) is a template change; switching to such a
+   template says which sections change type.
 
 ### 2.6 Template lifecycle
 

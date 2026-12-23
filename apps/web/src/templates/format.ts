@@ -6,9 +6,9 @@ const ORDER: Record<string, string[]> = {
   top: ["specVersion", "extends", "page", "regions", "fields", "styles", "counters", "blocks", "refs", "generated", "authoring", "skeleton", "onUnknownBlock"],
   page: ["size", "facing", "margins"],
   margins: ["top", "bottom", "inner", "outer"],
-  region: ["id", "label", "kind", "role", "startOnPage", "pageNumbering", "border", "header", "footer", "topLevel", "lines"],
+  region: ["id", "label", "kind", "role", "startOnPage", "pageNumbering", "border", "header", "footer", "topLevel", "levels", "lines"],
   slots: ["style", "left", "center", "right"],
-  line: ["style", "runs", "fieldTable"],
+  line: ["style", "runs", "fieldTable", "image"],
   run: ["lit", "field", "counter", "pageNumber", "style"],
   field: ["label", "type", "required", "default", "format", "computed"],
   style: [

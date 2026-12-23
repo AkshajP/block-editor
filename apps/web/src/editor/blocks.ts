@@ -6,19 +6,22 @@ import {
   allowedMarks,
   createBlock,
   INSERTABLE_TYPES,
+  MAX_SECTION_LEVEL,
   type PaletteEntry,
   paletteEntryFor,
   type PaletteItem,
   paletteOf,
   plainTitle,
+  sectionItemAt,
   type SkeletonEntry,
   skeletonPaletteEntry,
   type TemplateSpec,
 } from "@block-editor/template";
 import { $isListItemNode, $isListNode, type ListItemNode } from "@lexical/list";
-import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text";
+import { $createHeadingNode, $isHeadingNode, $isQuoteNode, type HeadingNode, type HeadingTagType } from "@lexical/rich-text";
 import {
   $createParagraphNode,
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $getState,
@@ -34,6 +37,15 @@ import {
 
 import { isBlockDecorator } from "./nodes";
 import { blockState, metaState, newBlockId } from "./state";
+import { resizeTable } from "./table/ops";
+
+/** Where an editor sits: its template and template region. The region's
+ * `levels` decide what each heading is (an H1 in a thesis body is a
+ * Chapter). */
+export interface EditorPlace {
+  spec: TemplateSpec;
+  region: string;
+}
 
 /** The palette, or every insertable type when the template has none. */
 export function editorPalette(spec: TemplateSpec): PaletteItem[] {
@@ -43,11 +55,53 @@ export function editorPalette(spec: TemplateSpec): PaletteItem[] {
   );
 }
 
-/** The block a top-level editor node stands for: its base type and variant. */
-export function $blockKind(node: LexicalNode): { type: string; variant?: string } | null {
+/** The palette entry a section at `depth` is in this place (templates
+ * without a palette: the one section entry). */
+function sectionItemFor(place: EditorPlace, depth: number): PaletteItem | undefined {
+  if (!paletteOf(place.spec)) return editorPalette(place.spec).find((p) => p.entry.base === "section");
+  return sectionItemAt(place.spec, place.region, depth);
+}
+
+function headingLevel(node: HeadingNode): number {
+  return Number(node.getTag().slice(1));
+}
+
+/** Heading levels of the sections open at `upTo`, outermost first, the way
+ * the adapter re-nests flat headings: after it when `inclusive` (it counts
+ * if it's a heading), else before it. `null` means the end of the region. */
+function $openLevels(upTo: LexicalNode | null, inclusive: boolean): number[] {
+  const open: number[] = [];
+  for (const node of $getRoot().getChildren()) {
+    if (!inclusive && upTo && node.is(upTo)) break;
+    if ($isHeadingNode(node)) {
+      const level = headingLevel(node);
+      while (open.length && open[open.length - 1] >= level) open.pop();
+      open.push(level);
+    }
+    if (inclusive && upTo && node.is(upTo)) break;
+  }
+  return open;
+}
+
+/** A heading's section depth (1 = top level), as it will nest. */
+function $headingDepth(node: HeadingNode): number {
+  return $openLevels(node, true).length;
+}
+
+/** The palette entry a heading is, from where it sits. */
+export function $sectionItem(place: EditorPlace, node: HeadingNode): PaletteItem | undefined {
+  return sectionItemFor(place, $headingDepth(node));
+}
+
+/** The block a top-level editor node stands for: its base type and variant
+ * (a heading's from its level, see `$sectionItem`). */
+export function $blockKind(place: EditorPlace, node: LexicalNode): { type: string; variant?: string } | null {
   const variantOf = (meta: ElementMeta | null) =>
     typeof meta?.attrs?.variant === "string" ? { variant: meta.attrs.variant as string } : {};
-  if ($isHeadingNode(node)) return { type: "section", ...variantOf($getState(node, metaState)) };
+  if ($isHeadingNode(node)) {
+    const variant = $sectionItem(place, node)?.entry.variant;
+    return { type: "section", ...(variant ? { variant } : {}) };
+  }
   if ($isParagraphNode(node)) return { type: "paragraph", ...variantOf($getState(node, metaState)) };
   if ($isQuoteNode(node)) return { type: "quote", ...variantOf($getState(node, metaState)) };
   if ($isListNode(node)) return { type: "list", ...variantOf($getState(node, metaState)) };
@@ -68,15 +122,16 @@ export function $selectedTopNode(): LexicalNode | null {
 
 /** The palette entry a top-level node's block was made from. A list's text
  * sits in its items; the list's entry decides the marks. */
-export function $entryForNode(palette: PaletteItem[], top: LexicalNode | null): PaletteEntry | undefined {
-  const kind = top && $blockKind(top);
+export function $entryForNode(place: EditorPlace, top: LexicalNode | null): PaletteItem | undefined {
+  if (top && $isHeadingNode(top)) return $sectionItem(place, top);
+  const kind = top && $blockKind(place, top);
   if (!kind) return undefined;
-  return paletteEntryFor(palette, { type: kind.type, attrs: kind.variant ? { variant: kind.variant } : {} } as Block)?.entry;
+  return paletteEntryFor(editorPalette(place.spec), { type: kind.type, attrs: kind.variant ? { variant: kind.variant } : {} } as Block);
 }
 
 /** The palette entry the selection's block was made from. */
-export function $selectedEntry(palette: PaletteItem[]): PaletteEntry | undefined {
-  return $entryForNode(palette, $selectedTopNode());
+export function $selectedEntry(place: EditorPlace): PaletteEntry | undefined {
+  return $entryForNode(place, $selectedTopNode())?.entry;
 }
 
 export type MarkName = "bold" | "italic" | "underline" | "strike" | "code" | "sup" | "sub" | "link";
@@ -97,27 +152,135 @@ export function markAllowed(entry: PaletteEntry | undefined, mark: MarkName): bo
   return allowed === "all" || allowed.has(mark);
 }
 
-/** The heading level a new section at the selection should take: a sibling
- * of the section the selection is in, or a top-level one. */
-function $levelHere(): number {
-  let node = $selectedTopNode();
-  while (node) {
-    if ($isHeadingNode(node)) return Number(node.getTag().slice(1));
-    node = node.getPreviousSibling();
+/**
+ * The heading level that puts a section of palette entry `key` at a depth
+ * where the region's `levels` make it that entry, within reach of the
+ * sections `open` there: depth `base` first (a sibling of the current
+ * section), then one deeper (a child), then shallower ones. `null` when no
+ * depth in reach is that entry, e.g. a Heading before any Chapter.
+ */
+function sectionLevelFor(place: EditorPlace, key: string, open: number[], base: number): number | null {
+  const reach = open.length + 1;
+  const shallower = Array.from({ length: Math.max(0, base - 1) }, (_, i) => base - 1 - i);
+  for (const depth of [base, base + 1, ...shallower]) {
+    if (depth < 1 || depth > reach) continue;
+    const level = depth <= open.length ? open[depth - 1] : (open[open.length - 1] ?? 0) + 1;
+    if (level > MAX_SECTION_LEVEL) continue;
+    if (sectionItemFor(place, depth)?.key === key) return level;
   }
-  return 1;
+  return null;
+}
+
+/** The level a new section of `key` gets after the selection's block. */
+function $insertionLevel(place: EditorPlace, key: string): number | null {
+  const open = $openLevels($selectedTopNode(), true);
+  return sectionLevelFor(place, key, open, open.length);
+}
+
+/** The level `node` (a paragraph or heading) takes to become a section of `key`. */
+function $retypeLevel(place: EditorPlace, node: LexicalNode, key: string): number | null {
+  const open = $openLevels(node, false);
+  const base = $isHeadingNode(node) ? $headingDepth(node) : open.length;
+  return sectionLevelFor(place, key, open, base);
+}
+
+/** Whether a palette entry can be inserted at the selection: a section
+ * only where some level in reach is that entry. */
+export function $canInsert(place: EditorPlace, key: string): boolean {
+  const item = editorPalette(place.spec).find((p) => p.key === key);
+  if (!item) return false;
+  return item.entry.base !== "section" || $insertionLevel(place, key) !== null;
+}
+
+/** The palette entries a text block (paragraph or heading) can turn into. */
+export function textPalette(palette: PaletteItem[]): PaletteItem[] {
+  return palette.filter((p) => p.entry.base === "paragraph" || p.entry.base === "section");
+}
+
+/** Whether `node` (a paragraph or heading) can become palette entry `key`. */
+export function $canRetype(place: EditorPlace, node: LexicalNode, key: string): boolean {
+  const item = editorPalette(place.spec).find((p) => p.key === key);
+  if (!item || !($isParagraphNode(node) || $isHeadingNode(node))) return false;
+  if (item.entry.base === "paragraph") return true;
+  return item.entry.base === "section" && $retypeLevel(place, node, key) !== null;
+}
+
+/** The heading levels (1–4) a heading can move to and stay the same entry. */
+export function $levelsKeepingType(place: EditorPlace, node: HeadingNode): number[] {
+  const key = $sectionItem(place, node)?.key;
+  const open = $openLevels(node, false);
+  return [1, 2, 3, 4].filter((n) => sectionItemFor(place, open.filter((l) => l < n).length + 1)?.key === key);
+}
+
+function $replaceText(node: ElementNode, next: ElementNode, attrs: Record<string, unknown>) {
+  const meta = $getState(node, metaState);
+  if (meta) $setState(next, metaState, { id: meta.id, attrs });
+  node.replace(next, true);
+  next.selectEnd();
+}
+
+/**
+ * Turn a paragraph or heading into a paragraph or a section of palette
+ * entry `key`, keeping its id. A section goes to the level where the
+ * region's `levels` make it that entry (see `sectionLevelFor`); headings
+ * keep their attrs (numbering, label, slot), and no section stores a variant.
+ */
+export function $convertNode(place: EditorPlace, node: LexicalNode, key: string): void {
+  const item = editorPalette(place.spec).find((p) => p.key === key);
+  if (!item || !$isElementNode(node) || !($isParagraphNode(node) || $isHeadingNode(node))) return;
+  const meta = $getState(node, metaState);
+  if (item.entry.base === "section") {
+    const level = $retypeLevel(place, node, key);
+    if (level === null) return;
+    const attrs: Record<string, unknown> = { numbered: true, ...($isHeadingNode(node) ? (meta?.attrs ?? {}) : {}) };
+    delete attrs.variant;
+    $replaceText(node, $createHeadingNode(`h${level}` as HeadingTagType), attrs);
+  } else if (item.entry.base === "paragraph") {
+    $replaceText(node, $createParagraphNode(), item.entry.variant ? { variant: item.entry.variant } : {});
+  }
+}
+
+/** Move a heading to another level (h1–h6), keeping its id and attrs. */
+export function $setHeadingLevel(node: LexicalNode, level: number): void {
+  if (!$isHeadingNode(node)) return;
+  const attrs = { ...($getState(node, metaState)?.attrs ?? {}) };
+  delete attrs.variant;
+  $replaceText(node, $createHeadingNode(`h${Math.min(level, MAX_SECTION_LEVEL)}` as HeadingTagType), attrs);
+}
+
+/** Swap a top-level block with its neighbour above or below. */
+export function $moveBlock(key: string, direction: "up" | "down"): void {
+  const node = $getNodeByKey(key);
+  if (!node) return;
+  if (direction === "up") node.getPreviousSibling()?.insertBefore(node);
+  else node.getNextSibling()?.insertAfter(node);
+}
+
+/** Remove a top-level block, leaving an empty paragraph if it was the last. */
+export function $deleteBlock(key: string): void {
+  const node = $getNodeByKey(key);
+  if (!node) return;
+  node.remove();
+  const root = $getRoot();
+  if (root.getChildrenSize() === 0) root.append($createParagraphNode());
 }
 
 /** Insert a block built from a palette entry after the selection's block
  * (replacing it if it's an empty paragraph), and put the caret where the
- * entry says. */
-export function $insertPaletteBlock(spec: TemplateSpec, key: string): void {
+ * entry says. A section goes to the level its entry takes there; one that
+ * fits nowhere (see `$canInsert`) isn't inserted. A table can be given its
+ * size (rows × columns, the header row included). */
+export function $insertPaletteBlock(place: EditorPlace, key: string, size?: { rows: number; cols: number }): void {
+  const { spec } = place;
   const item = editorPalette(spec).find((p) => p.key === key);
   if (!item) return;
-  const block = paletteOf(spec)
+  const level = item.entry.base === "section" ? $insertionLevel(place, key) : 1;
+  if (level === null) return;
+  let block = paletteOf(spec)
     ? createBlock(spec, key, newBlockId)
     : createBlock({ authoring: { palette: { [key]: item.entry } } }, key, newBlockId);
-  const nodes = blockToNodes(block, item.entry.base === "section" ? $levelHere() : 1).map((json) => $parseSerializedNode(json as never));
+  if (size && block.type === "table") block = resizeTable(block, size.rows, size.cols, newBlockId);
+  const nodes = blockToNodes(block, level).map((json) => $parseSerializedNode(json as never));
   if (nodes.length === 0) return;
 
   const top = $selectedTopNode();
@@ -262,12 +425,13 @@ export function $slotOf(node: LexicalNode, spec: TemplateSpec): SkeletonEntry | 
 
 /** The template's locked blocks in the editor, top level only (skeleton
  * blocks sit at a region's top level). */
-export function $lockedBlocks(spec: TemplateSpec): LockedBlock[] {
+export function $lockedBlocks(place: EditorPlace): LockedBlock[] {
+  const { spec } = place;
   if (!spec.skeleton?.length) return [];
   const out: LockedBlock[] = [];
   for (const node of $getRoot().getChildren()) {
     const entry = $slotOf(node, spec);
-    const kind = entry && $blockKind(node);
+    const kind = entry && $blockKind(place, node);
     if (!entry || !kind) continue;
     const block = isBlockDecorator(node) ? $getState(node, blockState) : null;
     out.push({ slot: entry.slot, entry, nodeKey: node.getKey(), ...kind, title: block ? plainTitle(block) : node.getTextContent() });

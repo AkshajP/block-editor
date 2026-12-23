@@ -53,5 +53,29 @@ services:
     volumes:
       - ./configs/servers.json:/pgadmin4/servers.json
 
+  # Object storage (S3 API) for uploaded images and snapshot PDFs.
+  # API on 9000, web console on 9001 (minioadmin / minioadmin).
+  minio:
+    # The upstream minio/minio images are no longer published; pgsty/minio is
+    # the maintained community build of the same server.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    container_name: block-editor-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - miniodata:/data
+
 volumes:
   pgdata:
+  miniodata:

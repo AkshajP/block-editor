@@ -1,5 +1,5 @@
 {
-  "resolverVersion": "0.7.1",
+  "resolverVersion": "0.10.0",
   "page": {
     "size": "A4",
     "margins": {
@@ -117,7 +117,6 @@
               }
             ],
             "numbered": true,
-            "variant": "chapter",
             "labelKey": "ch:intro"
           },
           "region": "body",
@@ -128,7 +127,7 @@
             "figure": 0,
             "table": 0
           },
-          "variant": "chapter",
+          "paletteKey": "heading",
           "number": "1",
           "label": {
             "placement": "before",
@@ -313,7 +312,6 @@
               }
             ],
             "numbered": true,
-            "variant": "chapter",
             "labelKey": "ch:method"
           },
           "region": "body",
@@ -324,7 +322,7 @@
             "figure": 0,
             "table": 0
           },
-          "variant": "chapter",
+          "paletteKey": "heading",
           "number": "2",
           "label": {
             "placement": "before",
@@ -465,7 +463,7 @@
                     ],
                     "numbered": true,
                     "labelKey": "tbl:res",
-                    "header": "firstRow",
+                    "header": "none",
                     "columns": 1
                   },
                   "region": "body",
@@ -558,7 +556,8 @@
                             "borderBottom": {
                               "width": 0.25,
                               "color": "#999999"
-                            }
+                            },
+                            "keepTogether": true
                           },
                           "children": [
                             {
@@ -573,23 +572,13 @@
                                 "figure": 1,
                                 "table": 1
                               },
+                              "variant": "cell",
                               "paletteKey": "paragraph",
                               "text": [
                                 {
                                   "text": "BLEU 31.2"
                                 }
-                              ],
-                              "style": {
-                                "font": "Source Serif 4",
-                                "size": 11,
-                                "leading": 1.45,
-                                "color": "#111111",
-                                "align": "justify",
-                                "spaceAfter": 0,
-                                "indentFirstLine": 18,
-                                "widows": 2,
-                                "orphans": 2
-                              }
+                              ]
                             }
                           ]
                         }
@@ -714,28 +703,17 @@
                 "text": "Interlude"
               }
             ],
-            "numbered": true
+            "numbered": false
           },
           "region": "body",
           "depth": 1,
           "counters": {
-            "section1": 3,
-            "section2": 0,
-            "figure": 0,
-            "table": 0
+            "section1": 2,
+            "section2": 1,
+            "figure": 2,
+            "table": 1
           },
           "paletteKey": "heading",
-          "number": "3",
-          "label": {
-            "placement": "before",
-            "runs": [
-              {
-                "text": "3  "
-              }
-            ],
-            "text": "3  ",
-            "includesTitle": false
-          },
           "text": [
             {
               "text": "Interlude"
@@ -759,10 +737,10 @@
               "region": "body",
               "depth": 1,
               "counters": {
-                "section1": 3,
-                "section2": 0,
-                "figure": 0,
-                "table": 0
+                "section1": 2,
+                "section2": 1,
+                "figure": 2,
+                "table": 1
               },
               "paletteKey": "paragraph",
               "text": [
@@ -812,10 +790,10 @@
           "region": "back",
           "depth": 1,
           "counters": {
-            "section1": 3,
-            "section2": 0,
-            "figure": 0,
-            "table": 0
+            "section1": 2,
+            "section2": 1,
+            "figure": 2,
+            "table": 1
           },
           "paletteKey": "heading",
           "text": [
@@ -841,10 +819,10 @@
               "region": "back",
               "depth": 1,
               "counters": {
-                "section1": 3,
-                "section2": 0,
-                "figure": 0,
-                "table": 0
+                "section1": 2,
+                "section2": 1,
+                "figure": 2,
+                "table": 1
               },
               "paletteKey": "paragraph",
               "text": [
@@ -910,18 +888,6 @@
       "severity": "warning",
       "code": "REGION_REMAPPED",
       "message": "This template has no \"end\" region; its blocks are shown in \"Back matter\""
-    },
-    {
-      "severity": "warning",
-      "code": "NOT_IN_PALETTE",
-      "message": "This template doesn't offer section#chapter blocks",
-      "blockId": "blk_ch_intro"
-    },
-    {
-      "severity": "warning",
-      "code": "NOT_IN_PALETTE",
-      "message": "This template doesn't offer section#chapter blocks",
-      "blockId": "blk_ch_method"
     }
   ],
   "pageRefsPending": []

@@ -132,8 +132,9 @@ const BASE_ATTRS: Record<InsertableType, Record<string, unknown>> = {
 
 /**
  * Build a new content block from a palette entry: base attrs, the entry's
- * defaults and variant, intrinsic structure (a list gets one item, a table
- * one row of cells, a quote one paragraph), and the entry's initial
+ * defaults and variant (not for sections, whose variant comes from where
+ * they sit; see `levels`), intrinsic structure (a list gets one item, a
+ * table one row of cells, a quote one paragraph), and the entry's initial
  * children. `newId` supplies fresh block ids.
  */
 export function createBlock(
@@ -150,7 +151,7 @@ export function createBlock(
     const attrs: Record<string, unknown> = {
       ...BASE_ATTRS[entry.base],
       ...(entry.defaults ?? {}),
-      ...(entry.variant ? { variant: entry.variant } : {}),
+      ...(entry.variant && entry.base !== "section" ? { variant: entry.variant } : {}),
     };
     const id = newId();
     const paragraph = (): Block => ({ id: newId(), type: "paragraph", attrs: {}, text: [] });
@@ -162,9 +163,15 @@ export function createBlock(
       case "list":
         return { id, type: "list", attrs, children: [{ id: newId(), type: "listItem", attrs: {}, children: [paragraph()] }] } as Block;
       case "table": {
+        // A heading row and two rows to fill in.
         const columns = Number(attrs.columns) || 1;
-        const cells = Array.from({ length: columns }, (): Block => ({ id: newId(), type: "tableCell", attrs: {}, children: [paragraph()] }));
-        return { id, type: "table", attrs, children: [{ id: newId(), type: "tableRow", attrs: {}, children: cells }] } as Block;
+        const row = (): Block => ({
+          id: newId(),
+          type: "tableRow",
+          attrs: {},
+          children: Array.from({ length: columns }, (): Block => ({ id: newId(), type: "tableCell", attrs: {}, children: [paragraph()] })),
+        });
+        return { id, type: "table", attrs, children: [row(), row(), row()] } as Block;
       }
       case "quote":
         return { id, type: "quote", attrs, children: declared.length ? declared : [paragraph()] } as Block;

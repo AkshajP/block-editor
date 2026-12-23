@@ -12,6 +12,13 @@ interface SwitchSummary {
   skeletonAdded: string[];
   skeletonAdopted: string[];
   droppedFields: string[];
+  /** Sections whose level means another type under the new template. */
+  retypedSections?: { from: string; to: string; count: number }[];
+}
+
+/** "Chapter" → "Chapters" for a count other than one. */
+function plural(label: string, count: number): string {
+  return count === 1 ? label : `${label}s`;
 }
 
 /**
@@ -96,6 +103,11 @@ export function ChangeTemplateDialog({
               ))}
               {summary.skeletonAdded.length > 0 && <li>Adds the template’s required sections: {summary.skeletonAdded.join(", ")}.</li>}
               {summary.skeletonAdopted.length > 0 && <li>Locks your existing sections: {summary.skeletonAdopted.join(", ")}.</li>}
+              {summary.retypedSections?.map((r) => (
+                <li key={`${r.from}>${r.to}`} className="text-amber-800" data-retyped-sections="">
+                  {r.count} {plural(r.from, r.count)} become {plural(r.to, r.count)}: this template reads heading levels differently.
+                </li>
+              ))}
               {summary.droppedFields.length > 0 ? (
                 <li className="text-amber-800" data-dropped-fields="">
                   Clears fields the new template doesn’t have: {summary.droppedFields.join(", ")}.

@@ -22,12 +22,14 @@ import {
   type RunningSlotsSpec,
   type TemplateLineSpec,
   type TemplateSpec,
+  typeSections,
 } from "@block-editor/template";
 import { displayFields, evaluateComputedFields } from "./computed";
 import { buildRuns, type RunContext, runsText, valueToInlines } from "./labels";
 import { formatNumeral } from "./numerals";
 import { hasSlots, layoutContent, pageNumberingFor } from "./regions";
 import { StyleResolver } from "./styles";
+import { cellRole, colWidths, type TableContext, tableProblems } from "./tables";
 import type {
   Diagnostic,
   DiagnosticCode,
@@ -39,6 +41,8 @@ import type {
   ResolvedLine,
   ResolvedRegion,
   ResolvedSlots,
+  ResolvedWatermark,
+  ResolvedWatermarkItem,
   ResolveResult,
 } from "./types";
 
@@ -49,7 +53,7 @@ interface Position {
 }
 
 /** Bump whenever resolver output changes for the same input (SCHEMA.md §1). */
-export const RESOLVER_VERSION = "0.7.1";
+export const RESOLVER_VERSION = "0.10.0";
 
 const KNOWN_BLOCK_TYPES = new Set<string>(BLOCK_TYPES);
 const INSERTABLE = new Set<string>(INSERTABLE_TYPES);
@@ -88,6 +92,20 @@ interface RefPair {
   resolved: ResolvedInline;
   source: Extract<Inline, { type: "ref" }>;
   blockId: string;
+}
+
+/** The table context a child walks in (see `TableContext`). */
+function childContext(parent: Block, index: number, ctx: TableContext): TableContext {
+  switch (parent.type) {
+    case "table":
+      return { table: { attrs: parent.attrs, row: index } };
+    case "tableRow":
+      return ctx.table ? { cell: cellRole(ctx.table.attrs, ctx.table.row, index) } : {};
+    case "tableCell":
+      return { inCell: true };
+    default:
+      return ctx.inCell ? { inCell: true } : {};
+  }
 }
 
 class Walker {
@@ -192,7 +210,7 @@ class Walker {
     return { type: "break" };
   }
 
-  walk(block: Block, pos: Position, enclosingDepth: number): ResolvedBlock | null {
+  walk(block: Block, pos: Position, enclosingDepth: number, ctx: TableContext = {}): ResolvedBlock | null {
     if (!KNOWN_BLOCK_TYPES.has(block.type)) {
       if (this.spec.onUnknownBlock === "error") {
         this.report("error", "UNKNOWN_BLOCK_TYPE", `Unknown block type "${block.type}"`, block.id);
@@ -224,9 +242,19 @@ class Walker {
     const counters = Object.fromEntries(this.counters);
     this.walked.push({ block, ...pos, depth, counters });
     const attrs = attrsOf(block);
-    // A generated page is styled by `blocks["generated#<id>"]`.
+    // A generated page is styled by `blocks["generated#<id>"]`; a table cell
+    // by its role (`tableCell#head`, …) and a paragraph inside a cell by
+    // `paragraph#cell` unless it names a variant of its own.
     const variant =
-      block.type === "generated" ? String(attrs.generatedId) : typeof attrs.variant === "string" ? attrs.variant : undefined;
+      block.type === "generated"
+        ? String(attrs.generatedId)
+        : typeof attrs.variant === "string"
+          ? attrs.variant
+          : block.type === "tableCell"
+            ? ctx.cell?.role
+            : block.type === "paragraph" && ctx.inCell
+              ? "cell"
+              : undefined;
     const renderSpec = resolveRule(this.spec.blocks, block.type, depth, variant, pos.region);
     const breakBefore =
       renderSpec?.startOnPage === "next" ? "page" : renderSpec?.startOnPage === "recto" ? "recto" : undefined;
@@ -278,8 +306,15 @@ class Walker {
     }
 
     const children = getBlockChildren(block)
-      ?.map((child) => this.walk(child, pos, depth))
+      ?.map((child, i) => this.walk(child, pos, depth, childContext(block, i, ctx)))
       .filter((c): c is ResolvedBlock => c !== null);
+
+    let table: Pick<ResolvedBlock, "colWidths"> = {};
+    if (block.type === "table") {
+      for (const p of tableProblems(block)) this.report("warning", p.code, p.message, block.id);
+      const widths = colWidths(block.attrs);
+      if (widths) table = { colWidths: widths };
+    }
 
     const resolved: ResolvedBlock = {
       id: block.id,
@@ -296,6 +331,8 @@ class Walker {
       ...(text !== undefined ? { text } : {}),
       ...this.styleFor(renderSpec?.style, block.type),
       ...this.frameStyleFor(renderSpec?.frameStyle, block.type),
+      ...table,
+      ...(ctx.cell?.scope ? { headerScope: ctx.cell.scope } : {}),
       ...(children !== undefined ? { children } : {}),
     };
 
@@ -550,6 +587,7 @@ function resolveLine(spec: TemplateSpec, walker: Walker, line: TemplateLineSpec)
   const style = named(line.style);
   const ctx = walker.runContext({}, {}, undefined);
   if ("runs" in line) return { ...(style ? { style } : {}), runs: buildRuns(line.runs, undefined, ctx) };
+  if ("image" in line) return { ...(style ? { style } : {}), image: { assetId: line.image.assetId, width: line.image.width ?? 30 } };
   const { fields, labelStyle, valueStyle } = line.fieldTable;
   const label = named(labelStyle);
   const value = named(valueStyle);
@@ -637,7 +675,9 @@ export function resolve(
     preflight.push({ severity, code, message, ...(blockId ? { blockId } : {}) });
 
   const layout = layoutContent(contentIn, flatSpec, report);
-  const content: ContentDoc = { schemaVersion: 1, regions: Object.fromEntries(layout) };
+  // Sections take their type (variant) from where they sit: the template
+  // region's `levels` at their depth.
+  const content: ContentDoc = typeSections({ schemaVersion: 1, regions: Object.fromEntries(layout) }, flatSpec);
   const roles = Object.fromEntries(flatSpec.regions.map((r) => [r.id, r.role]));
   const order = flatSpec.regions.map((r) => r.id);
 
@@ -660,7 +700,7 @@ export function resolve(
   for (const region of flatSpec.regions) {
     const pos: Position = { region: region.id, ...(region.role ? { role: region.role } : {}) };
     const blocks: ResolvedBlock[] = [];
-    for (const block of layout.get(region.id)?.blocks ?? []) {
+    for (const block of content.regions[region.id]?.blocks ?? []) {
       if (region.topLevel && !region.topLevel.includes(block.type)) {
         walker.report(
           "warning",
@@ -694,6 +734,20 @@ export function resolve(
     };
     const header = slots(region.header);
     const footer = slots(region.footer);
+    const mark = region.watermark === undefined ? flatSpec.watermark : region.watermark;
+    const items: ResolvedWatermarkItem[] = (mark?.items ?? []).flatMap((item): ResolvedWatermarkItem[] => {
+      const placement = {
+        position: item.position ?? "center",
+        offset: { x: item.offset?.x ?? 0, y: item.offset?.y ?? 0 },
+        rotate: item.rotate ?? 0,
+        opacity: item.opacity ?? 0.15,
+        layer: item.layer ?? "behind",
+      } as const;
+      if ("image" in item) return [{ image: { assetId: item.image.assetId, width: item.image.width ?? 50 }, ...placement }];
+      if (!item.text.trim()) return [];
+      return [{ text: item.text, ...(item.style && walker.styles.has(item.style) ? { style: walker.styles.resolve(item.style) } : {}), ...placement }];
+    });
+    const watermark: ResolvedWatermark | undefined = items.length ? { items } : undefined;
     return {
       id: region.id,
       label: region.label,
@@ -709,6 +763,7 @@ export function resolve(
       ...(header ? { header } : {}),
       ...(footer ? { footer } : {}),
       ...(region.border ? { border: region.border } : {}),
+      ...(watermark ? { watermark } : {}),
       breakBefore: region.startOnPage === "recto" ? "recto" : "page",
     };
   });

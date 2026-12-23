@@ -141,18 +141,18 @@ describe("golden: thesis × core/base@1 (same content, plain template)", () => {
     ]);
   });
 
-  it("still renders, numbering every top-level body section and flagging what it can't place", () => {
+  it("still renders: by their level, chapters are plain headings here, numbered in order", () => {
     expect(result.generated).toEqual([]);
     expect(byId(result, "blk_ch_intro").label?.text).toBe("1  ");
-    expect(byId(result, "blk_interlude").label?.text).toBe("3  ");
+    expect(byId(result, "blk_ch_intro").paletteKey).toBe("heading");
+    expect(byId(result, "blk_ch_intro").variant).toBeUndefined();
+    expect(byId(result, "blk_interlude").label).toBeUndefined();
     expect(byId(result, "blk_ch_method").breakBefore).toBeUndefined();
     expect(byId(result, "blk_fig_enc").label?.text).toBe("Figure 1: Encoder stack");
     expect(result.diagnostics.map((d) => `${d.code} ${d.blockId ?? ""}`)).toEqual([
       "REGION_REMAPPED ",
       "REGION_REMAPPED ",
       "REGION_REMAPPED ",
-      "NOT_IN_PALETTE blk_ch_intro",
-      "NOT_IN_PALETTE blk_ch_method",
     ]);
   });
 

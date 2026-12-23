@@ -14,5 +14,6 @@ export * from "./rules";
 export * from "./authoring";
 export * from "./templates/report";
 export * from "./skeleton";
+export * from "./levels";
 export * from "./fields";
 export * from "./jsonSchema";

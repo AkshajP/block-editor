@@ -102,12 +102,29 @@ export const CORE_BASE: TemplateSpec = {
     tocEntry2: { inherit: "base", size: 10.5, indentLeft: 18 },
     list: { inherit: "body", indentFirstLine: 0, indentLeft: 18, spaceAfter: 6, bullet: "disc", listNumber: "decimal" },
     tableFrame: { width: 100, spaceBefore: 6, spaceAfter: 12, borderTop: { width: 0.75 }, borderBottom: { width: 0.75 } },
-    tableCell: { inherit: "base", size: 10, padding: { top: 3, right: 6, bottom: 3, left: 6 }, borderBottom: { width: 0.25, color: "#999999" } },
+    tableBoxedFrame: { inherit: "tableFrame", border: { width: 0.75 } },
+    tableCell: {
+      inherit: "base",
+      size: 10,
+      padding: { top: 3, right: 6, bottom: 3, left: 6 },
+      borderBottom: { width: 0.25, color: "#999999" },
+      keepTogether: true,
+    },
+    tableHead: { inherit: "tableCell", bold: true, borderBottom: { width: 0.5 } },
+    tableRowHead: { inherit: "tableCell", bold: true },
+    tableNumeric: { inherit: "tableCell", align: "right" },
+    tableText: {},
   },
   blocks: {
     paragraph: { style: "body" },
     list: { style: "list" },
     tableCell: { style: "tableCell" },
+    // Header and numeric cells, and paragraphs inside cells, are told apart
+    // by the resolver (SCHEMA.md §3.5, "Table cells").
+    "tableCell#head": { style: "tableHead" },
+    "tableCell#rowHead": { style: "tableRowHead" },
+    "tableCell#numeric": { style: "tableNumeric" },
+    "paragraph#cell": { style: "tableText" },
     section: {
       style: "h1",
       numbering: { counter: "section1" },
@@ -149,6 +166,7 @@ export const CORE_BASE: TemplateSpec = {
         ],
       },
     },
+    "table#boxed": { frameStyle: "tableBoxedFrame" },
   },
   refs: {
     section: {
@@ -176,6 +194,7 @@ export const CORE_BASE: TemplateSpec = {
       list: { label: "List", base: "list" },
       figure: { label: "Image", base: "figure", focus: "title" },
       table: { label: "Table", base: "table", focus: "title" },
+      tableBoxed: { label: "Table (boxed)", base: "table", variant: "boxed", focus: "title" },
       code: { label: "Code", base: "code", focus: "code" },
       quote: { label: "Quote", base: "quote" },
       equation: { label: "Equation", base: "equation", focus: "latex" },

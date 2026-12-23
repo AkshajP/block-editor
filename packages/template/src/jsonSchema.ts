@@ -22,6 +22,17 @@ const DESCRIPTIONS: Record<string, string> = {
   "regions.id": "The region's id. Content stores blocks under it.",
   "regions.label": "The region's name in the editor.",
   "regions.border": "A page border: { width (pt), color?, style?, inset? (distance from the page edge) }.",
+  "regions.watermark": "This region's watermark. null: none here, even if the document has one. Leave out to use the document's.",
+  watermark: "A watermark on every page: { items: [...] }. Items are painted in order, so a later one sits on top (text over a logo).",
+  "watermark.items": 'Text ({ text, style? }) or an image ({ image: { assetId, width? } }), each with position?, offset?, rotate?, opacity?, layer?.',
+  "items.text": "Text stamped on the page, e.g. DRAFT or CONFIDENTIAL.",
+  "items.style": "The text's style: font, size, colour, weight.",
+  "items.image": "An uploaded image: { assetId, width? }. width is a percentage of the page width (default 50).",
+  "items.position": "Where on the text area: center (default), top, bottom, left, right, or a corner (top-left …).",
+  "items.offset": "A nudge from the position, pt: { x (right), y (down) }.",
+  "items.opacity": "0 (invisible) to 1 (solid). Default 0.15.",
+  "items.rotate": "Degrees, clockwise. -45 runs bottom-left to top-right.",
+  "items.layer": '"behind" the text (default) or "front", over it.',
   "fields.label": "What authors see in the fields card.",
   "fields.type": "string, richText, number, date (YYYY-MM-DD) or asset.",
   "fields.format": 'Date display, e.g. "D MMMM YYYY".',
@@ -44,7 +55,8 @@ const DESCRIPTIONS: Record<string, string> = {
   regions: "The document's page sequence, in order: cover, prelims, main, end … A child's list replaces its parent's.",
   kind: '"content": authors write blocks here. "template": fixed lines only.',
   role: "front, body or back: content moves between templates by role.",
-  lines: "Template-owned text, top to bottom: a row of runs, or a fieldTable.",
+  lines: "Template-owned content, top to bottom: a row of runs, a fieldTable, or an image.",
+  "lines.image": "An uploaded image in the flow (a logo): { assetId, width? }. width is a percentage of the text width (default 30); the line's style aligns and spaces it.",
   runs: "Text pieces: { lit }, { field }, { counter }, { pageNumber: true }, each with an optional style.",
   lit: "Literal text, printed as typed (spaces kept).",
   field: 'A field\'s value: a declared field, or "self.<name>" for the block or entry being labelled.',
@@ -52,6 +64,7 @@ const DESCRIPTIONS: Record<string, string> = {
   pageNumber: "The page number (headers, footers, and refs.*.page only).",
   fieldTable: "A table of field labels and values, one row per field.",
   topLevel: "Block types allowed at the region's top level (default: all).",
+  levels: 'What a section is at each nesting level, from level 1: section palette keys (e.g. ["chapter"]). Deeper levels are plain sections.',
   pageNumbering: "null: unnumbered. Otherwise { numeral, start: <n> | \"continue\", authorOverride? }.",
   numeral: "decimal (1), lowerRoman (i), upperRoman (I), lowerAlpha (a), upperAlpha (A).",
   start: 'The first page number, or "continue" from the last numbered region.',
@@ -119,6 +132,7 @@ const REFS: Record<string, RefKind> = {
   region: "region",
   macro: "macro",
   palette: "palette",
+  levels: "palette",
 };
 
 function isObject(v: unknown): v is JsonSchema {
@@ -146,6 +160,7 @@ function annotate(node: unknown, names: SpecNames | undefined, parent: string): 
       const values = ref && names ? enumFor(ref, names) : null;
       if (values && hasValues(values)) {
         if (schema.type === "string" && !schema.enum) Object.assign(schema, values);
+        else if (schema.type === "array" && isObject(schema.items) && schema.items.type === "string") Object.assign(schema.items, values);
         else if (Array.isArray(schema.type) && schema.type.includes("null")) {
           // resetBy: a counter or null.
           const desc = schema.description;

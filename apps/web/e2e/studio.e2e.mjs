@@ -7,10 +7,17 @@
 //
 // SHOTS=<dir> also saves screenshots. Exits non-zero if any check fails or
 // the page throws.
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import puppeteer from "puppeteer";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
+// A small PNG for upload checks.
+const LOGO = join(tmpdir(), "studio-e2e-logo.png");
+writeFileSync(LOGO, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64"));
 const browser = await puppeteer.launch({ headless: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
@@ -260,10 +267,154 @@ try {
   check("the contents page is listed", (await page.$eval("[data-item-list='Generated Pages']", (e) => e.textContent)).includes("Contents"));
   await shot(page, "05-generated");
 
+  // Visual mode: the template as pages with a ribbon; formatting lands on
+  // automatically named styles.
+  await page.click("[data-segmented=mode] [data-value=visual]");
+  await page.waitForSelector("[data-canvas-editor]");
+  check("visual mode shows a page per region", (await page.$$("[data-canvas-region]")).length === 4);
+  check("author content shows as {{body}} without sample data", (await page.$$("[data-canvas-body]")).length === 3 && !(await page.$("[data-canvas-samples]")));
+  check("…and fields as {{key}}", (await page.$eval('[data-canvas-region=cover] [data-canvas-run="field:title"]', (e) => e.textContent)) === "{{title}}");
+  check(
+    "a generated page that starts a new page gets its own sheet",
+    await page.$eval("[data-canvas-region=prelims]", (r) => r.querySelectorAll("[data-canvas-sheet]").length === 2 && !!r.querySelector('[data-canvas-sheet="1"] [data-canvas-generated=gen_toc]') && !!r.querySelector('[data-canvas-sheet="0"] [data-canvas-body]'))
+  );
+  await page.click("[data-sample-toggle]");
+  await sleep(150);
+  check("sample data shows style samples and field values", (await page.$$("[data-canvas-samples]")).length === 12 && (await page.$eval('[data-canvas-region=cover] [data-canvas-run="field:title"]', (e) => e.textContent)) !== "{{title}}");
+  await page.click('[data-canvas-region=main] [data-canvas-sample="section.1"]');
+  await sleep(150);
+  check("a sample heading shows the style its rule uses", (await page.$eval("[data-canvas-style]", (e) => e.textContent)) === "chapterBand");
+  await page.click('[data-canvas-region=prelims] [data-canvas-sample="section.1"]');
+  await page.click("[data-align=center]");
+  await sleep(150);
+  check("formatting a shared style forks it under an automatic name", (await page.$eval("[data-canvas-style]", (e) => e.textContent)) === "heading1");
+  await page.click('[data-canvas-region=cover] [data-canvas-line="1"]');
+  await page.click("[data-ribbon-tab=insert]");
+  await page.click("[data-insert=field]");
+  await page.waitForSelector("[data-new-field]");
+  await page.click("[data-new-field]");
+  await page.waitForSelector("[data-new-field-label]");
+  await page.type("[data-new-field-label]", "Supervisor");
+  await page.click("[data-create-field]");
+  await sleep(300);
+  await page.click("[data-ribbon-tab=home]");
+  check("a new field goes on the page with its own style", (await page.$eval("[data-canvas-style]", (e) => e.textContent)) === "coverSupervisor");
+  await page.click("[data-ribbon-tab=insert]");
+  await page.click("[data-insert=text]");
+  const text = await page.$('[data-canvas-region=cover] [data-canvas-line="3"] [data-canvas-text]');
+  await text.click({ clickCount: 3 });
+  await page.keyboard.type("Visual E2E");
+  await settle(page);
+  check("text typed on the page reaches the preview", (await previewText(page)).includes("Visual E2E"));
+  // An image in the template: a crest under the cover title.
+  await page.click('[data-canvas-region=cover] [data-canvas-line="0"]');
+  await page.click("[data-ribbon-tab=insert]");
+  {
+    const [chooser] = await Promise.all([page.waitForFileChooser(), page.click("[data-insert=image]")]);
+    await chooser.accept([LOGO]);
+  }
+  await page.waitForSelector('[data-canvas-region=cover] [data-canvas-line="1"][data-canvas-image-line] img', { timeout: 10_000 });
+  check("Insert › Image puts a logo in the cover's flow", true);
+  await page.click("[data-image-width='15']");
+  await page.click("[data-ribbon-tab=home]");
+  check("…with an automatic style of its own", (await page.$eval("[data-canvas-style]", (e) => e.textContent)) === "coverImage");
+  await page.click("[data-align=right]");
+  await settle(page);
+  check(
+    "…that the preview renders, sized and aligned by the template",
+    await page.$eval("[data-studio-preview] iframe", (f) => {
+      const line = f.contentDocument.querySelector('[data-region="cover"] [data-region-line="1"]');
+      const img = line?.querySelector("img[data-line-image]");
+      return !!img && img.style.width === "15%" && getComputedStyle(line).textAlign === "right" && img.complete && img.naturalWidth > 0;
+    })
+  );
+  check("…and the spec stays valid", (await issueCount(page)) === 0);
+  await page.click("[data-ribbon-tab=insert]");
+  await page.click("[data-insert=section]");
+  await page.waitForSelector("[data-section-kind]");
+  await page.click("[data-section-kind=back]");
+  await sleep(300);
+  check("the ribbon adds sections", (await page.$$("[data-canvas-region]")).length === 5);
+  check("…and the spec stays valid", (await issueCount(page)) === 0);
+  await page.click("[data-ribbon-tab=layout]");
+  await page.click("[data-layout=watermark]");
+  await page.waitForSelector("[data-watermark-sections]");
+  const choose = async (selector) => {
+    const [chooser] = await Promise.all([page.waitForFileChooser(), page.click(selector)]);
+    await chooser.accept([LOGO]);
+    await sleep(400);
+  };
+  // The requirement: no watermark on the cover, a logo on the preliminaries,
+  // and the document's text watermark on the main and end sections.
+  await page.click("[data-watermark-scope=document]");
+  await page.click("[data-watermark-add=text]");
+  const markText = await page.waitForSelector('[data-watermark-text="0"]');
+  await markText.click({ clickCount: 3 });
+  await markText.type("CONFIDENTIAL");
+  await page.click("[data-watermark-scope=cover]");
+  await page.click("[data-watermark-mode=none]");
+  await page.click("[data-watermark-scope=prelims]");
+  await page.click("[data-watermark-mode=own]");
+  await page.click('[data-watermark-remove="0"]'); // the copied text
+  await choose("[data-watermark-add=image]");
+  // Another section: a logo with text over it, from a style.
+  await page.click("[data-watermark-scope=back]");
+  await page.click("[data-watermark-mode=own]");
+  await page.click('[data-watermark-remove="0"]');
+  await page.click("[data-watermark-presets]");
+  await page.waitForSelector("[data-watermark-preset=logo-text]");
+  await choose("[data-watermark-preset=logo-text]");
+  check("a style adds a logo with text over it", (await page.$$eval("[data-watermark-item-card]", (c) => c.map((x) => x.textContent.startsWith("Text") ? "text" : "image")).then((k) => k.join(","))) === "image,text");
+  await shot(page, "05c-watermark-panel");
+  const statuses = await page.$$eval("[data-watermark-sections] [data-watermark-scope]", (b) => b.map((x) => `${x.getAttribute("data-watermark-scope")}: ${x.querySelector("[data-watermark-status]").textContent}`));
+  check(
+    "the watermark panel lists every section",
+    [...statuses].sort().join(" | ") === "back: Own: image + “CONFIDENTIAL” | cover: None here | document: “CONFIDENTIAL” | end: Document’s: “CONFIDENTIAL” | main: Document’s: “CONFIDENTIAL” | prelims: Own: image",
+    statuses.join(" | ")
+  );
+  await page.click("[data-watermark-done]");
+  await settle(page);
+  check("…and each canvas section says which it has", (await page.$eval("[data-canvas-region=cover] [data-canvas-watermark-status]", (e) => e.textContent)) === "watermark: none here");
+  check("the cover sheet has none on the canvas", !(await page.$("[data-canvas-region=cover] [data-canvas-watermark]")));
+  check(
+    "text sits on top of the logo",
+    (await page.$$eval("[data-canvas-region=back] [data-canvas-watermark=behind] [data-canvas-watermark-item]", (l) => l.map((x) => (x.querySelector("img") ? "image" : "text")).join(","))) === "image,text"
+  );
+  const pages = await page.$eval("[data-studio-preview] iframe", (f) =>
+    [...f.contentDocument.querySelectorAll(".pagedjs_page")]
+      .filter((p) => p.querySelector("[data-block-id], [data-region-line]"))
+      .map((p) => {
+        const w = [...p.querySelectorAll("[data-watermark-item]")];
+        return `${p.getAttribute("data-page-region")}:${w.length ? w.map((i) => (i.querySelector("img") ? "image" : i.textContent)).join("+") : "none"}`;
+      })
+  );
+  check(
+    "in the preview: cover none, prelims the logo, main and end the text",
+    pages[0] === "cover:none" && pages.filter((p) => p.startsWith("prelims")).every((p) => p === "prelims:image") && pages.filter((p) => /^(main|end)/.test(p)).every((p) => p.endsWith(":CONFIDENTIAL")) && pages.some((p) => p.startsWith("main")),
+    pages.join(" | ")
+  );
+  // A watermark item is selectable on the canvas and formats like any text.
+  await page.click('[data-canvas-region=main] [data-canvas-watermark-item="0"]');
+  await sleep(150);
+  check("picking a watermark on the canvas opens its ribbon tab", !!(await page.$("[data-ribbon-tab=watermark]")));
+  await page.click("[data-ribbon-tab=home]");
+  check("…and Home shows its automatic style", (await page.$eval("[data-canvas-style]", (e) => e.textContent)) === "watermark");
+  await page.click("[data-format=italic]");
+  await sleep(150);
+  check("…which Home formats", (await page.$eval('[data-canvas-region=main] [data-canvas-watermark-item="0"] div', (e) => getComputedStyle(e).fontStyle)) === "italic");
+  check("…and the spec stays valid", (await issueCount(page)) === 0);
+  await shot(page, "05b-visual");
+  for (let i = 0; i < 30; i++) {
+    await page.click("button[aria-label=Undo]").catch(() => {});
+    await sleep(80);
+  }
+  await formMode(page);
+
   // Other tabs.
   await page.click("[data-tab=overview]");
   await sleep(150);
   check("overview shows versions", !!(await page.$("[data-versions]")));
+  check("versions aren't a tab", !(await page.$("[data-tab=versions]")));
   await shot(page, "06-overview");
   await page.click("[data-tab=editor]");
   await jsonMode(page);
@@ -272,12 +423,45 @@ try {
   check("the effective spec is shown read-only", (await page.$eval(".cm-content", (e) => e.getAttribute("contenteditable"))) === "false");
   await page.close();
 
+  // The canvas breaks pages where the preview does: an overfilled cover.
+  {
+    const cover = await open("?template=report");
+    await cover.click("[data-segmented=mode] [data-value=visual]");
+    await cover.waitForSelector("[data-canvas-editor]");
+    await cover.click('[data-canvas-region=cover] [data-canvas-line="1"]');
+    await cover.click("[data-ribbon-tab=insert]");
+    for (let i = 0; i < 2; i++) {
+      const [chooser] = await Promise.all([cover.waitForFileChooser(), cover.click("[data-insert=image]")]);
+      await chooser.accept([LOGO]);
+      await cover.waitForFunction((n) => document.querySelectorAll("[data-canvas-region=cover] [data-canvas-image-line]").length === n, {}, i + 1);
+      await cover.click("[data-ribbon-tab=insert]");
+    }
+    for (let i = 0; i < 36; i++) await cover.click("[data-insert=text]");
+    await settle(cover);
+    await sleep(500);
+    const canvasSheets = await cover.$$eval("[data-canvas-region=cover] [data-canvas-sheet]", (s) => s.map((x) => [...x.querySelectorAll("[data-canvas-line]")].map((l) => l.getAttribute("data-canvas-line")).join(",")));
+    const previewPages = await cover.$eval("[data-studio-preview] iframe", (f) =>
+      [...f.contentDocument.querySelectorAll(".pagedjs_page")].map((p) => [...p.querySelectorAll('[data-region="cover"] [data-region-line]')].map((l) => l.getAttribute("data-region-line")).join(",")).filter(Boolean)
+    );
+    check("an overfull cover breaks onto a new sheet where the preview breaks the page", canvasSheets.length === 2 && canvasSheets.join(" | ") === previewPages.join(" | "), `${canvasSheets.join(" | ")} vs ${previewPages.join(" | ")}`);
+    check("…and says the fixed page doesn't fit", !!(await cover.$("[data-canvas-region=cover] [data-canvas-overflow]")));
+    await shot(cover, "08-overflow");
+    await cover.close();
+  }
+
   // The thesis template's locked skeleton.
   const thesis = await open("?template=thesis");
   await formMode(thesis);
   await section(thesis, "skeleton");
   check("thesis skeleton has its locked sections", (await thesis.$$("[data-item-list=Skeleton] [data-item]")).length >= 2);
   await shot(thesis, "07-skeleton");
+  await section(thesis, "regions");
+  await thesis.click("[data-item=main]");
+  await sleep(150);
+  check(
+    "a region's section levels show in its form (thesis main: Chapter at level 1)",
+    await thesis.$eval("[data-detail=main]", (e) => /Section levels.*?chapter/s.test(e.textContent))
+  );
   await thesis.close();
 
   // core-base has no parent.

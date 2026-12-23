@@ -27,6 +27,7 @@
     "@block-editor/render-dom": "workspace:*",
     "@block-editor/render-pdf": "workspace:*",
     "@block-editor/resolver": "workspace:*",
+    "@block-editor/storage": "workspace:*",
     "@block-editor/template": "workspace:*",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",

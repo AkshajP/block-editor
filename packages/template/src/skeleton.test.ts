@@ -104,6 +104,14 @@ describe("skeletonProblems", () => {
     expect(skeletonProblems(retyped, thesis).map((p) => p.problem)).toEqual(["type", "title"]);
   });
 
+  it("types a slotted section by where it sits: moved to the main matter, a heading is a Chapter", () => {
+    const [abstract, acks] = provisioned.regions.prelims.blocks;
+    const moved = doc({ ...provisioned.regions, prelims: { blocks: [acks] }, main: { blocks: [abstract] } });
+    expect(skeletonProblems(moved, thesis).map((p) => [p.slot, p.problem])).toEqual([["abstract", "type"]]);
+    const nested = edit(() => [{ ...acks, children: [abstract] } as Block]);
+    expect(skeletonProblems(nested, thesis)).toEqual([]);
+  });
+
   it("reports a duplicated slot, and ignores slots the template doesn't declare", () => {
     const dup = edit((b) => [...b, { ...b[0], id: "blk_copy" } as Block]);
     expect(skeletonProblems(dup, thesis).map((p) => p.problem)).toEqual(["duplicate"]);

@@ -27,7 +27,7 @@ export default function DashboardClient({
   documents: initialDocs,
 }: Props) {
   const router = useRouter();
-  const [documents, setDocuments] = useState(initialDocs);
+  const [documents] = useState(initialDocs);
   const [creating, setCreating] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [title, setTitle] = useState("");

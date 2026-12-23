@@ -1,10 +1,11 @@
 import { getMacro } from "@block-editor/macros";
 import { FONT_FAMILIES, fontFamily } from "@block-editor/fonts";
 import { validateAuthoring } from "./authoring";
+import { validateLevels } from "./levels";
 import { validateSkeleton } from "./skeleton";
 import { checkRuleKey } from "./rules";
 import { ALLOWED_CHILDREN } from "@block-editor/doc-model";
-import type { GeneratedSpec, LabelRun, LabelSpec, RunningSlotsSpec, TemplateSpec } from "./types";
+import type { GeneratedSpec, LabelRun, LabelSpec, RunningSlotsSpec, TemplateSpec, WatermarkSpec } from "./types";
 
 export interface ValidationResult {
   valid: boolean;
@@ -136,6 +137,7 @@ export function validateTemplateForPublish(
   }
 
   errors.push(...validateAuthoring(flatSpec));
+  errors.push(...validateLevels(flatSpec));
   errors.push(...validateSkeleton(flatSpec));
   errors.push(...validateRegions(flatSpec, declaredFields, declaredStyles));
 
@@ -231,10 +233,23 @@ function validateRegions(
     for (const side of ["left", "center", "right"] as const) checkRuns(slots[side], `${where}.${side}`, true);
   };
 
+  const checkWatermark = (w: WatermarkSpec | null | undefined, where: string) => {
+    if (!w) return;
+    if (!w.items?.length) errors.push(`${where} needs at least one item (text or an image)`);
+    w.items?.forEach((item, i) => {
+      if ("text" in item) {
+        if (!item.text.trim()) errors.push(`${where}.items[${i}] has no text`);
+        checkStyle(item.style, `${where}.items[${i}]`);
+      }
+    });
+  };
+  checkWatermark(spec.watermark, "watermark");
+
   for (const region of regions) {
     const where = `regions.${region.id}`;
     if (seen.has(region.id)) errors.push(`Region id "${region.id}" is declared twice`);
     seen.add(region.id);
+    checkWatermark(region.watermark, `${where}.watermark`);
 
     if (region.kind === "template") {
       if (!region.lines?.length) errors.push(`${where} is a template region but has no lines`);
@@ -247,6 +262,7 @@ function validateRegions(
         checkRuns(line.runs, at, false);
         return;
       }
+      if ("image" in line) return;
       checkStyle(line.fieldTable.labelStyle, `${at}.fieldTable.labelStyle`);
       checkStyle(line.fieldTable.valueStyle, `${at}.fieldTable.valueStyle`);
       for (const field of line.fieldTable.fields) {

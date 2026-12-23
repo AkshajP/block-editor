@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
+import { TitleTooltips, TOOLTIP_DELAY, TOOLTIP_SKIP } from "@/components/TitleTooltips";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const geistSans = Geist({
@@ -30,7 +31,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider delayDuration={TOOLTIP_DELAY} skipDelayDuration={TOOLTIP_SKIP}>
+          {children}
+          <TitleTooltips />
+        </TooltipProvider>
       </body>
     </html>
   );

@@ -824,4 +824,4 @@ export function PaletteSection() {
   );
 }
 
-export { ColorInput, LabelInput, patch, RuleInput };
+export { ColorInput, LabelInput, patch, RuleInput, useBundledFonts };

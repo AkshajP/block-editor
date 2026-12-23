@@ -1,6 +1,6 @@
 import type { MacroDiagnosticCode } from "@block-editor/macros";
 import type { RegionRole } from "@block-editor/doc-model";
-import type { Numeral, PageBorderSpec, PageSetup, StyleSpec } from "@block-editor/template";
+import type { Numeral, PageBorderSpec, PageSetup, StyleSpec, WatermarkPosition } from "@block-editor/template";
 
 /** A fully-flattened style: the `inherit` chain has been applied. */
 export type ResolvedStyle = Omit<StyleSpec, "inherit">;
@@ -79,6 +79,12 @@ export interface ResolvedBlock {
   style?: ResolvedStyle;
   /** Figures and tables: the box around the image or grid. */
   frameStyle?: ResolvedStyle;
+  /** Tables: each column's share of the table's width, in % (sums to 100),
+   * from the author's relative widths. Absent when none are set. */
+  colWidths?: number[];
+  /** Table cells that are headings: of their column (in the header row) or
+   * of their row (in the header column). */
+  headerScope?: "col" | "row";
   children?: ResolvedBlock[];
 }
 
@@ -128,7 +134,9 @@ export type ResolvedLine =
         valueStyle?: ResolvedStyle;
         rows: { field: string; label: ResolvedRun[]; value: ResolvedRun[] }[];
       };
-    };
+    }
+  /** An image in the flow; `width` is a percentage of the text width. */
+  | { style?: ResolvedStyle; image: { assetId: string; width: number } };
 
 export interface ResolvedPageNumbering {
   numeral: Numeral;
@@ -154,7 +162,25 @@ export interface ResolvedRegion {
   header?: ResolvedSlots;
   footer?: ResolvedSlots;
   border?: PageBorderSpec;
+  /** The watermark on this region's pages: its own, else the document's. */
+  watermark?: ResolvedWatermark;
   breakBefore: "page" | "recto";
+}
+
+export interface ResolvedWatermark {
+  /** In paint order: later items sit on top. */
+  items: ResolvedWatermarkItem[];
+}
+
+export interface ResolvedWatermarkItem {
+  text?: string;
+  style?: ResolvedStyle;
+  image?: { assetId: string; width: number };
+  position: WatermarkPosition;
+  offset: { x: number; y: number };
+  rotate: number;
+  opacity: number;
+  layer: "behind" | "front";
 }
 
 export type DiagnosticCode =
@@ -184,6 +210,8 @@ export type DiagnosticCode =
   | "COMPUTED_FIELD_ERROR"
   | "COMPUTED_FIELD_WRITTEN"
   | "PAGE_MAP_UNSTABLE"
+  | "TABLE_SHAPE"
+  | "TABLE_EMPTY_HEADER"
   | MacroDiagnosticCode;
 
 export interface Diagnostic {

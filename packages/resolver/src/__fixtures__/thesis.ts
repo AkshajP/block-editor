@@ -5,7 +5,8 @@ const p = (id: string, text: unknown[]): Block => ({ id, type: "paragraph", attr
 /** A small thesis in the thesis template's regions (the cover is
  * template-owned, so it has no content here; prelims start at page iii).
  * Exercises: chapters with nested
- * sections, an unnumbered top-level section, numbered and unnumbered
+ * sections, an unnumbered top-level section (a chapter, by its level, with
+ * `numbered: false`), numbered and unnumbered
  * figures (one missing its caption), a table, forward and backward refs,
  * and abbreviations with a conflicting and a missing expansion. */
 export const THESIS_CONTENT: ContentDoc = {
@@ -35,7 +36,7 @@ export const THESIS_CONTENT: ContentDoc = {
         {
           id: "blk_ch_intro",
           type: "section",
-          attrs: { title: [{ text: "Introduction" }], numbered: true, variant: "chapter", labelKey: "ch:intro" },
+          attrs: { title: [{ text: "Introduction" }], numbered: true, labelKey: "ch:intro" },
           children: [
             p("blk_p_intro", [
               { text: "A " },
@@ -57,7 +58,7 @@ export const THESIS_CONTENT: ContentDoc = {
         {
           id: "blk_ch_method",
           type: "section",
-          attrs: { title: [{ text: "Method" }], numbered: true, variant: "chapter", labelKey: "ch:method" },
+          attrs: { title: [{ text: "Method" }], numbered: true, labelKey: "ch:method" },
           children: [
             {
               id: "blk_s_arch",
@@ -82,7 +83,7 @@ export const THESIS_CONTENT: ContentDoc = {
                     title: [{ text: "Results" }],
                     numbered: true,
                     labelKey: "tbl:res",
-                    header: "firstRow",
+                    header: "none",
                     columns: 1,
                   },
                   children: [
@@ -122,7 +123,7 @@ export const THESIS_CONTENT: ContentDoc = {
         {
           id: "blk_interlude",
           type: "section",
-          attrs: { title: [{ text: "Interlude" }], numbered: true },
+          attrs: { title: [{ text: "Interlude" }], numbered: false },
           children: [p("blk_p_interlude", [{ text: "A short aside." }])],
         },
       ],

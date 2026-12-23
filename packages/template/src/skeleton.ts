@@ -8,6 +8,7 @@ import {
   type RegionContent,
 } from "@block-editor/doc-model";
 import { createBlock, paletteOf } from "./authoring";
+import { sectionItemAt, sectionVariantAt } from "./levels";
 import { INSERTABLE_TYPES, type InsertableType, type PaletteEntry, type SkeletonEntry, type TemplateSpec } from "./types";
 
 /** Base types whose blocks have a title a skeleton entry can fix. */
@@ -48,24 +49,40 @@ export function skeletonBlock(spec: Pick<TemplateSpec, "authoring">, entry: Skel
   return { ...block, attrs } as Block;
 }
 
-/** Every block in the content carrying a slot, by slot (any depth, any region). */
-function slotted(content: ContentDoc): Map<string, Block[]> {
-  const out = new Map<string, Block[]>();
-  const visit = (blocks: Block[]) => {
+/** Every block in the content carrying a slot, by slot (any depth, any
+ * region), with where it sits. */
+function slotted(content: ContentDoc): Map<string, Placed[]> {
+  const out = new Map<string, Placed[]>();
+  const visit = (blocks: Block[], region: string, depth: number) => {
     for (const b of blocks) {
+      const own = b.type === "section" ? depth + 1 : depth;
       const slot = attrsOf(b).slot;
-      if (typeof slot === "string") out.set(slot, [...(out.get(slot) ?? []), b]);
+      if (typeof slot === "string") out.set(slot, [...(out.get(slot) ?? []), { block: b, region, depth: own }]);
       const children = (b as { children?: Block[] }).children;
-      if (children) visit(children);
+      if (children) visit(children, region, own);
     }
   };
-  for (const region of Object.values(content.regions)) visit(region.blocks);
+  for (const [id, region] of Object.entries(content.regions)) visit(region.blocks, id, 0);
   return out;
 }
 
-function matchesKind(block: Block, paletteEntry: PaletteEntry): boolean {
-  return block.type === paletteEntry.base && attrsOf(block).variant === paletteEntry.variant;
+interface Placed {
+  block: Block;
+  region: string;
+  /** Section depth (1 for a top-level section). */
+  depth: number;
 }
+
+/** Whether a block is the palette entry's kind. A section's variant comes
+ * from where it sits (its region's `levels`), not from the block. */
+function matchesKind(spec: KindSpec, placed: Placed, paletteEntry: PaletteEntry): boolean {
+  const { block } = placed;
+  if (block.type !== paletteEntry.base) return false;
+  const variant = block.type === "section" ? sectionVariantAt(spec, placed.region, placed.depth) : attrsOf(block).variant;
+  return variant === paletteEntry.variant;
+}
+
+type KindSpec = Pick<TemplateSpec, "authoring" | "regions">;
 
 export interface ProvisionResult {
   content: ContentDoc;
@@ -115,7 +132,10 @@ export function provisionSkeleton(content: ContentDoc, spec: SkeletonSpec, newId
         wanted === undefined
           ? -1
           : blocks.findIndex(
-              (b) => attrsOf(b).slot === undefined && matchesKind(b, paletteEntry) && plainTitle(b).trim().toLowerCase() === wanted
+              (b) =>
+                attrsOf(b).slot === undefined &&
+                matchesKind(spec, { block: b, region: regionId, depth: 1 }, paletteEntry) &&
+                plainTitle(b).trim().toLowerCase() === wanted
             );
       if (match >= 0) {
         blocks[match] = { ...blocks[match], attrs: { ...attrsOf(blocks[match]), slot: entry.slot, title: [{ text: entry.title! }] } } as Block;
@@ -149,7 +169,7 @@ export interface SkeletonProblem {
 
 /** Ways the content breaks the template's locked skeleton. Slots the
  * template doesn't declare are ignored. */
-export function skeletonProblems(content: ContentDoc, spec: Pick<TemplateSpec, "authoring" | "skeleton">): SkeletonProblem[] {
+export function skeletonProblems(content: ContentDoc, spec: Pick<TemplateSpec, "authoring" | "skeleton" | "regions">): SkeletonProblem[] {
   const present = slotted(content);
   const problems: SkeletonProblem[] = [];
   for (const entry of spec.skeleton ?? []) {
@@ -163,11 +183,11 @@ export function skeletonProblems(content: ContentDoc, spec: Pick<TemplateSpec, "
     if (blocks.length > 1) {
       problems.push({ slot: entry.slot, problem: "duplicate", message: `${name} appears ${blocks.length} times; it's provisioned once` });
     }
-    const block = blocks[0];
-    if (paletteEntry && !matchesKind(block, paletteEntry)) {
+    const placed = blocks[0];
+    if (paletteEntry && !matchesKind(spec, placed, paletteEntry)) {
       problems.push({ slot: entry.slot, problem: "type", message: `${name} must stay a ${paletteEntry.label} block` });
     }
-    if (entry.title !== undefined && plainTitle(block) !== entry.title) {
+    if (entry.title !== undefined && plainTitle(placed.block) !== entry.title) {
       problems.push({ slot: entry.slot, problem: "title", message: `${name} is titled by the template` });
     }
   }
@@ -203,6 +223,12 @@ export function validateSkeleton(spec: TemplateSpec): string[] {
     }
     if (region?.topLevel && !region.topLevel.includes(paletteEntry.base)) {
       errors.push(`${where}: "${region.id}" allows only ${region.topLevel.join(", ")} at its top level`);
+    }
+    if (region && paletteEntry.base === "section" && paletteOf(spec)) {
+      const top = sectionItemAt(spec, region.id, 1);
+      if (top?.key !== entry.palette) {
+        errors.push(`${where}: a top-level section in "${region.id}" is ${top ? `"${top.key}"` : "no palette entry"}, not "${entry.palette}"`);
+      }
     }
     try {
       const parsed = BlockSchema.safeParse(skeletonBlock(spec, entry, newId));

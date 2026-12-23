@@ -104,4 +104,60 @@ describe.skipIf(!hasBrowser)("live preview (Chromium)", () => {
       await browser.close();
     }
   });
+
+  it("repeats a long table's header row and column widths on every page", async () => {
+    const cells = (id: string, texts: string[]) => ({
+      id,
+      type: "tableRow",
+      attrs: {},
+      children: texts.map((t, i) => ({ id: `${id}_${i}`, type: "tableCell", attrs: {}, children: [{ id: `${id}_${i}_p`, type: "paragraph", attrs: {}, text: [{ text: t }] }] })),
+    });
+    const rows = [cells("blk_h", ["Item", "Value"]), ...Array.from({ length: 90 }, (_, i) => cells(`blk_r${i}`, [`Row ${i + 1}`, String(i)]))];
+    const long = {
+      ...LONG_REPORT,
+      regions: {
+        ...LONG_REPORT.regions,
+        end: {
+          blocks: [
+            {
+              id: "blk_long",
+              type: "table",
+              attrs: { title: [{ text: "Long" }], numbered: true, header: "firstRow", columns: 2, cols: [{ width: 3 }, { width: 1 }] },
+              children: rows,
+            },
+          ],
+        },
+      },
+    } as typeof LONG_REPORT;
+    const [bundle, polyfill] = await Promise.all([previewBundle(), pagedPolyfillSource()]);
+    const { default: puppeteer } = await import("puppeteer");
+    const browser = await puppeteer.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.setRequestInterception(true);
+      page.on("request", async (req) => {
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith("/fonts/")) {
+          return void req.respond({ status: 200, contentType: "font/woff2", body: await readFontFile(path.slice(7)) });
+        }
+        const body =
+          path === "/paged.polyfill.js" ? polyfill : path === "/preview.js" ? bundle : `<!DOCTYPE html><iframe></iframe><script src="/preview.js"></script>`;
+        void req.respond({ status: 200, contentType: path.endsWith(".js") ? "text/javascript" : "text/html", body });
+      });
+      await page.goto("http://preview.test/");
+      await page.evaluate(`window.runPreview(${JSON.stringify(resolve(long, REPORT_FIELDS, spec))})`);
+      const fragments = (await page.evaluate(`
+        [...document.querySelector("iframe").contentDocument.querySelectorAll(".pagedjs_page table[data-block-id=blk_long]")].map((t) => ({
+          head: [...t.querySelectorAll(":scope > thead th")].map((c) => c.textContent).join("|"),
+          cols: [...t.querySelectorAll(":scope > colgroup col")].map((c) => c.style.width).join("|"),
+          rows: t.querySelectorAll(":scope > tbody > tr").length,
+        }))
+      `)) as { head: string; cols: string; rows: number }[];
+      expect(fragments.length).toBeGreaterThan(1);
+      for (const f of fragments) expect(f).toMatchObject({ head: "Item|Value", cols: "75%|25%" });
+      expect(fragments.reduce((n, f) => n + f.rows, 0)).toBe(90);
+    } finally {
+      await browser.close();
+    }
+  });
 });

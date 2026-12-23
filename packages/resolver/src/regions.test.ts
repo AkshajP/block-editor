@@ -213,3 +213,52 @@ describe("rehomeContent (template switch)", () => {
     expect(content.regions.body).toEqual({ role: "body", blocks: [sec("blk_a", "A")] });
   });
 });
+
+describe("watermarks", () => {
+  const withMarks = {
+    ...REPORT,
+    styles: { ...REPORT.styles, mark: { inherit: "base", size: 72, bold: true, color: "#cc0000" } },
+    watermark: { items: [{ text: "DRAFT", style: "mark", rotate: -45 }] },
+    regions: REPORT.regions.map((r) =>
+      r.id === "cover"
+        ? { ...r, watermark: null }
+        : r.id === "end"
+          ? { ...r, watermark: { items: [{ image: { assetId: "ast_logo" }, opacity: 0.3 }, { text: "Appendix", position: "bottom" as const, offset: { y: -12 }, layer: "front" as const }, { text: "  " }] } }
+          : r
+    ),
+  };
+  const result = resolve(docOf({}), FIELDS, withMarks);
+
+  it("puts the document's watermark on every region that doesn't set its own", () => {
+    for (const id of ["prelims", "main"])
+      expect(region(result, id).watermark).toEqual({
+        items: [{ text: "DRAFT", style: expect.objectContaining({ size: 72, bold: true, font: "Source Serif 4" }), position: "center", offset: { x: 0, y: 0 }, opacity: 0.15, rotate: -45, layer: "behind" }],
+      });
+  });
+
+  it("lets a region turn it off or stack its own items (text over a logo), dropping empty text", () => {
+    expect(region(result, "cover").watermark).toBeUndefined();
+    expect(region(result, "end").watermark).toEqual({
+      items: [
+        { image: { assetId: "ast_logo", width: 50 }, position: "center", offset: { x: 0, y: 0 }, opacity: 0.3, rotate: 0, layer: "behind" },
+        { text: "Appendix", position: "bottom", offset: { x: 0, y: -12 }, opacity: 0.15, rotate: 0, layer: "front" },
+      ],
+    });
+  });
+
+  it("leaves regions without one alone", () => {
+    expect(resolve(docOf({}), FIELDS, REPORT).regions.every((r) => r.watermark === undefined)).toBe(true);
+  });
+});
+
+describe("image lines", () => {
+  it("puts a template image in the flow, styled like any line", () => {
+    const spec = {
+      ...REPORT,
+      regions: REPORT.regions.map((r) => (r.id === "cover" ? { ...r, lines: [{ style: "coverTitle", image: { assetId: "ast_crest" } }, ...(r.lines ?? [])] } : r)),
+    };
+    const cover = region(resolve(docOf({}), FIELDS, spec), "cover");
+    expect(cover.lines?.[0]).toEqual({ style: expect.objectContaining({ align: "center" }), image: { assetId: "ast_crest", width: 30 } });
+    expect(cover.lines).toHaveLength(3);
+  });
+});

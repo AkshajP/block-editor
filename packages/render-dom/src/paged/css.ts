@@ -22,7 +22,7 @@ export function paperSize(size: PageSetup["size"]): { width: number; height: num
  */
 export const RESET_CSS = `
 html, body { margin: 0; padding: 0; }
-[data-document-view] :where(div, section, nav, p, h1, h2, h3, h4, h5, h6, figure, figcaption, blockquote, pre, ul, ol, li, table, caption, tbody, tr, th, td) {
+[data-document-view] :where(div, section, nav, p, h1, h2, h3, h4, h5, h6, figure, figcaption, blockquote, pre, ul, ol, li, table, caption, thead, tbody, tr, th, td) {
   margin: 0; padding: 0; border: 0; font: inherit; color: inherit; text-align: inherit;
 }
 [data-document-view] :where(ul, ol) { list-style: none; }
@@ -44,6 +44,8 @@ export const MECHANICS_CSS = `
 [data-block-label], [data-generated-entry] > a, [data-band] [data-slot], [data-region-line] { white-space: pre-wrap; }
 [data-document-view] [data-split-from] { text-indent: 0 !important; }
 [data-document-view] [data-split-to][style*="text-align:justify"] { text-align-last: justify; }
+[data-document-view] [data-asset-missing] { height: 96pt; border: 0.5pt dashed #9ca3af; }
+[data-document-view] [data-line-image] { display: inline-block; vertical-align: top; }
 `;
 
 function pt(n: number): string {
@@ -97,11 +99,24 @@ export function pagedCss(result: ResolveResult): string {
   }
 
   for (const region of result.regions) {
-    if (!region.border) continue;
+    if (!region.border && !region.watermark) continue;
     const page = `.pagedjs_page[data-page-region="${region.id}"]:not(.pagedjs_blank_page)`;
-    out.push(`${page} .pagedjs_sheet { position: relative; }`);
-    out.push(`${page} .pagedjs_sheet::after { ${borderCss(region.border)} }`);
+    // A stacking context per sheet, so a watermark "behind" sits above the
+    // paper but under the text.
+    out.push(`${page} .pagedjs_sheet { position: relative; z-index: 0; }`);
+    if (region.border) out.push(`${page} .pagedjs_sheet::after { ${borderCss(region.border)} }`);
   }
+
+  // Watermarks, stamped per page by the runtime: items placed on the text
+  // area (mirrored on facing left-hand pages), in paint order.
+  out.push(`
+[data-watermark] { position: absolute; top: ${pt(margins.top)}; right: ${pt(margins.outer)}; bottom: ${pt(margins.bottom)}; left: ${pt(margins.inner)}; pointer-events: none; }
+[data-watermark="behind"] { z-index: -1; }
+[data-watermark="front"] { z-index: 10; }
+[data-watermark-item] { position: absolute; white-space: pre; text-align: center; }
+[data-watermark-item] img { display: block; max-width: none; }
+`);
+  if (facing) out.push(`.pagedjs_left_page [data-watermark] { left: ${pt(margins.outer)}; right: ${pt(margins.inner)}; }`);
 
   // Running bands: three slots across the text width, the header resting on
   // the text block's top edge and the footer hanging from its bottom edge.

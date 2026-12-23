@@ -1,99 +1,89 @@
 "use client";
 
-import type { Block, BlockId } from "@block-editor/doc-model";
+import type { Block } from "@block-editor/doc-model";
 import type { NodeKey } from "lexical";
-import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 
-import { useBlockDiagnostics, useEditorEnv } from "./context";
+import { assetUrl, IMAGE_ACCEPT, uploadAsset } from "@/lib/assetClient";
+import { cn } from "@/lib/utils";
+
+import { type AttrsOf, Card, type CardProps, input, Numbering, Row, useTitleLocked } from "./cards";
+import { useEditorEnv } from "./context";
 import { useUpdateDecorator } from "./nodes";
 import { fromPlainText, plainText } from "./plain";
-import { newBlockId } from "./state";
-
-const input =
-  "w-full rounded border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-neutral-500 disabled:bg-neutral-50";
-
-type AttrsOf<T extends Block["type"]> = Extract<Block, { type: T }>["attrs"];
-
-/** The template's skeleton entry for a locked block, if this is one. */
-function useSkeletonEntry(block: Block) {
-  const { spec } = useEditorEnv();
-  const slot = (block.attrs as { slot?: unknown }).slot;
-  return typeof slot === "string" ? spec.skeleton?.find((e) => e.slot === slot) : undefined;
-}
-
-/** A caption the template fixes can't be edited. */
-function useTitleLocked(block: Block): boolean {
-  return useSkeletonEntry(block)?.title !== undefined;
-}
-
-function Card({ block, title, children }: { block: Block; title: string; children?: ReactNode }) {
-  const diagnostics = useBlockDiagnostics(block.id);
-  const locked = useSkeletonEntry(block);
-  return (
-    <div
-      className="rounded-md border border-neutral-200 bg-neutral-50 p-3 text-sm"
-      contentEditable={false}
-      data-block-card={block.type}
-      data-block-id={block.id}
-      {...(locked ? { "data-card-locked": "" } : {})}
-    >
-      <div className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
-        {title}
-        {locked && <span className="ml-2 normal-case tracking-normal" title="Provisioned by the template; it can't be removed">🔒 Required by the template</span>}
-      </div>
-      {children}
-      {diagnostics.length > 0 && (
-        <ul className="mt-2 space-y-1" data-diagnostics="">
-          {diagnostics.map((d, i) => (
-            <li key={i} className={d.severity === "error" ? "text-red-600" : "text-amber-600"}>
-              {d.message}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="mb-2 flex items-center gap-2">
-      <span className="w-24 shrink-0 text-xs text-neutral-500">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-/** Number / label key controls shared by numbered blocks. */
-function Numbering({ attrs, set, disabled }: { attrs: { numbered: boolean; labelKey?: string }; set: (a: object) => void; disabled: boolean }) {
-  return (
-    <div className="flex items-center gap-4">
-      <label className="flex items-center gap-1 text-xs text-neutral-600">
-        <input type="checkbox" checked={attrs.numbered} disabled={disabled} onChange={(e) => set({ numbered: e.target.checked })} />
-        Numbered
-      </label>
-      <label className="flex flex-1 items-center gap-2 whitespace-nowrap text-xs text-neutral-500">
-        Label
-        <input
-          className={input}
-          placeholder="e.g. fig:architecture"
-          value={attrs.labelKey ?? ""}
-          disabled={disabled}
-          onChange={(e) => set({ labelKey: e.target.value || undefined })}
-        />
-      </label>
-    </div>
-  );
-}
+import { TableCard } from "./table/TableCard";
 
 function FigureCard({ block, update, readOnly }: CardProps<"figure">) {
   const titleLocked = useTitleLocked(block);
+  const { assetOwner } = useEditorEnv();
   const set = (patch: Partial<AttrsOf<"figure">>) => update({ ...block, attrs: { ...block.attrs, ...patch } });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const src = assetUrl(block.attrs.assetId);
+  const upload = async (file: File | undefined) => {
+    if (!file || readOnly) return;
+    setBusy(true);
+    setError(null);
+    try {
+      set({ assetId: (await uploadAsset(file, assetOwner)) as AttrsOf<"figure">["assetId"] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Card block={block} title="Image">
-      <div className="mb-2 flex h-24 items-center justify-center rounded border border-dashed border-neutral-300 text-xs text-neutral-400">
-        {block.attrs.assetId === "ast_pending" ? "No image yet (upload comes later)" : block.attrs.assetId}
+      <div
+        className={cn(
+          "relative mb-2 flex min-h-24 items-center justify-center overflow-hidden rounded border border-dashed text-xs text-neutral-500",
+          over ? "border-blue-500 bg-blue-50" : "border-neutral-300 bg-white"
+        )}
+        onDragOver={(e) => {
+          if (readOnly) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(false);
+          void upload(e.dataTransfer.files[0]);
+        }}
+        data-figure-drop=""
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={block.attrs.alt} className="max-h-56 max-w-full object-contain" data-figure-image="" />
+        ) : (
+          <span className="px-3 py-6 text-center">{busy ? "Uploading…" : readOnly ? "No image" : "Drop an image here, or choose one"}</span>
+        )}
+        {!readOnly && (
+          <button
+            type="button"
+            className="absolute right-1.5 bottom-1.5 rounded border border-neutral-300 bg-white/90 px-2 py-0.5 text-xs text-neutral-700 hover:bg-white disabled:opacity-50"
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            {busy ? "Uploading…" : src ? "Replace image" : "Choose image"}
+          </button>
+        )}
+        <input
+          ref={fileInput}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          className="hidden"
+          data-figure-upload=""
+          onChange={(e) => {
+            void upload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
       </div>
+      {error && <p className="mb-2 text-xs text-red-600" role="alert">{error}</p>}
       <Row label="Caption">
         <input
           className={input}
@@ -105,97 +95,6 @@ function FigureCard({ block, update, readOnly }: CardProps<"figure">) {
       <Row label="Alt text">
         <input className={input} value={block.attrs.alt} disabled={readOnly} onChange={(e) => set({ alt: e.target.value })} />
       </Row>
-      <Numbering attrs={block.attrs} set={set} disabled={readOnly} />
-    </Card>
-  );
-}
-
-function cellText(cell: Block): string {
-  const p = (cell as { children?: Block[] }).children?.[0];
-  return p && p.type === "paragraph" ? plainText(p.text) : "";
-}
-
-function withCellText(cell: Block, text: string): Block {
-  const children = (cell as { children?: Block[] }).children ?? [];
-  const first = children[0];
-  const paragraph =
-    first && first.type === "paragraph"
-      ? { ...first, text: fromPlainText(text, first.text) }
-      : ({ id: newBlockId(), type: "paragraph", attrs: {}, text: fromPlainText(text, undefined) } as Block);
-  return { ...cell, children: [paragraph, ...children.slice(first?.type === "paragraph" ? 1 : 0)] } as Block;
-}
-
-const emptyCell = (): Block =>
-  ({ id: newBlockId(), type: "tableCell", attrs: {}, children: [{ id: newBlockId(), type: "paragraph", attrs: {}, text: [] }] }) as Block;
-
-function TableCard({ block, update, readOnly }: CardProps<"table">) {
-  const titleLocked = useTitleLocked(block);
-  const rows = block.children as (Block & { children: Block[] })[];
-  const columns = Math.max(block.attrs.columns, ...rows.map((r) => r.children.length), 1);
-  const set = (patch: Partial<AttrsOf<"table">>, children: Block[] = rows) =>
-    update({ ...block, attrs: { ...block.attrs, ...patch }, children } as Block);
-  const setCell = (r: number, c: number, text: string) =>
-    set(
-      {},
-      rows.map((row, i) =>
-        i !== r ? row : ({ ...row, children: row.children.map((cell, j) => (j === c ? withCellText(cell, text) : cell)) } as Block)
-      )
-    );
-  const addRow = () =>
-    set({}, [...rows, { id: newBlockId() as BlockId, type: "tableRow", attrs: {}, children: Array.from({ length: columns }, emptyCell) } as Block]);
-  const addColumn = () =>
-    set({ columns: columns + 1 }, rows.map((row) => ({ ...row, children: [...row.children, emptyCell()] }) as Block));
-  const removeRow = () => rows.length > 1 && set({}, rows.slice(0, -1));
-  const removeColumn = () =>
-    columns > 1 && set({ columns: columns - 1 }, rows.map((row) => ({ ...row, children: row.children.slice(0, columns - 1) }) as Block));
-
-  return (
-    <Card block={block} title="Table">
-      <Row label="Caption">
-        <input
-          className={input}
-          value={plainText(block.attrs.title)}
-          disabled={readOnly || titleLocked}
-          onChange={(e) => set({ title: fromPlainText(e.target.value, block.attrs.title) })}
-        />
-      </Row>
-      <table className="mb-2 w-full border-collapse">
-        <tbody>
-          {rows.map((row, r) => (
-            <tr key={row.id}>
-              {Array.from({ length: columns }, (_, c) => {
-                const cell = row.children[c];
-                return (
-                  <td key={c} className="border border-neutral-200 p-0">
-                    <input
-                      className={`w-full px-2 py-1 text-sm outline-none ${r === 0 && block.attrs.header === "firstRow" ? "font-semibold" : ""}`}
-                      value={cell ? cellText(cell) : ""}
-                      disabled={readOnly || !cell}
-                      onChange={(e) => setCell(r, c, e.target.value)}
-                    />
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!readOnly && (
-        <div className="mb-2 flex flex-wrap gap-2 text-xs">
-          <button type="button" className="rounded border px-2 py-0.5" onClick={addRow}>+ Row</button>
-          <button type="button" className="rounded border px-2 py-0.5" onClick={removeRow}>− Row</button>
-          <button type="button" className="rounded border px-2 py-0.5" onClick={addColumn}>+ Column</button>
-          <button type="button" className="rounded border px-2 py-0.5" onClick={removeColumn}>− Column</button>
-          <label className="ml-auto flex items-center gap-1 text-neutral-600">
-            <input
-              type="checkbox"
-              checked={block.attrs.header === "firstRow"}
-              onChange={(e) => set({ header: e.target.checked ? "firstRow" : "none" })}
-            />
-            Header row
-          </label>
-        </div>
-      )}
       <Numbering attrs={block.attrs} set={set} disabled={readOnly} />
     </Card>
   );
@@ -271,12 +170,6 @@ function GeneratedCard({ block }: CardProps<"generated">) {
       <div className="text-neutral-600">{page ? `${page.title} — built from the document; not editable` : block.attrs.generatedId}</div>
     </Card>
   );
-}
-
-interface CardProps<T extends Block["type"]> {
-  block: Extract<Block, { type: T }>;
-  update: (block: Block) => void;
-  readOnly: boolean;
 }
 
 export function BlockCard({ nodeKey, block }: { nodeKey: NodeKey; block: Block }) {

@@ -3,39 +3,65 @@
 import type { Inline } from "@block-editor/doc-model";
 import type { ElementMeta } from "@block-editor/lexical-adapter";
 import { INLINE_DECORATORS } from "@block-editor/lexical-adapter";
-import type { TemplateSpec } from "@block-editor/template";
+import type { PaletteItem, TemplateSpec } from "@block-editor/template";
 import { $isLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, REMOVE_LIST_COMMAND } from "@lexical/list";
-import { $createHeadingNode, $isHeadingNode, type HeadingTagType } from "@lexical/rich-text";
+import { $isHeadingNode } from "@lexical/rich-text";
 import {
-  $createParagraphNode,
   $getSelection,
   $getState,
   $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $parseSerializedNode,
   $setState,
   CAN_REDO_COMMAND,
   CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_LOW,
-  type ElementNode,
   FORMAT_TEXT_COMMAND,
   type LexicalEditor,
   REDO_COMMAND,
   UNDO_COMMAND,
 } from "lexical";
+import { Link2, Plus, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-import { $blockKind, $insertPaletteBlock, $selectedEntry, $selectedTopNode, editorPalette, MARK_FORMATS, markAllowed,type MarkName } from "./blocks";
+import {
+  $blockKind,
+  $canInsert,
+  $canRetype,
+  $convertNode,
+  $entryForNode,
+  $insertPaletteBlock,
+  $levelsKeepingType,
+  $selectedEntry,
+  $selectedTopNode,
+  $setHeadingLevel,
+  editorPalette,
+  type EditorPlace,
+  MARK_FORMATS,
+  markAllowed,
+  type MarkName,
+  textPalette,
+} from "./blocks";
+import { BLOCK_ICONS } from "./icons";
 import { AbbrEditor, FootnoteEditor, RefEditor } from "./InlineAtoms";
 import { metaState } from "./state";
+import { TableSizePicker } from "./table/TableSizePicker";
 
 interface ToolbarState {
   kind: { type: string; variant?: string } | null;
   level: number | null;
   meta: ElementMeta | null;
+  /** The text entry (paragraph or section) the selection's block is. */
+  currentKey: string;
+  /** Text entries the selection's block can become here. */
+  retypes: Set<string>;
+  /** Heading levels the selection's heading can move to and keep its type. */
+  levels: Set<number>;
   formats: Set<MarkName>;
   allowed: Set<MarkName>;
   canUndo: boolean;
@@ -57,12 +83,14 @@ const ALL_MARKS: MarkName[] = ["bold", "italic", "underline", "strike", "code", 
 const btn =
   "inline-flex h-7 min-w-7 items-center justify-center rounded px-1.5 text-sm text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-35 data-[on=true]:bg-neutral-200";
 
-function useToolbarState(editor: LexicalEditor | null, spec: TemplateSpec): ToolbarState {
-  const palette = useMemo(() => editorPalette(spec), [spec]);
+function useToolbarState(editor: LexicalEditor | null, place: EditorPlace): ToolbarState {
   const [state, setState] = useState<ToolbarState>({
     kind: null,
     level: null,
     meta: null,
+    currentKey: "",
+    retypes: new Set(),
+    levels: new Set(),
     formats: new Set(),
     allowed: new Set(ALL_MARKS),
     canUndo: false,
@@ -70,21 +98,26 @@ function useToolbarState(editor: LexicalEditor | null, spec: TemplateSpec): Tool
   });
   useEffect(() => {
     if (!editor) return;
+    const textEntries = textPalette(editorPalette(place.spec));
     const read = () =>
       editor.getEditorState().read(() => {
         const selection = $getSelection();
         const top = $selectedTopNode();
-        const entry = $selectedEntry(palette);
+        const entry = $selectedEntry(place);
         const formats = new Set<MarkName>();
         if ($isRangeSelection(selection)) {
           for (const [mark, format] of Object.entries(MARK_FORMATS)) if (selection.hasFormat(format)) formats.add(mark as MarkName);
           if (selection.getNodes().some((n) => $isLinkNode(n) || $isLinkNode(n.getParent()))) formats.add("link");
         }
+        const isText = !!top && ($isParagraphNode(top) || $isHeadingNode(top));
         // Computed here: a state updater would run after the read ends.
         const next = {
-          kind: top ? $blockKind(top) : null,
+          kind: top ? $blockKind(place, top) : null,
           level: top && $isHeadingNode(top) ? Number(top.getTag().slice(1)) : null,
           meta: top && $isElementNode(top) ? $getState(top, metaState) : null,
+          currentKey: isText ? ($entryForNode(place, top)?.key ?? "") : "",
+          retypes: new Set(isText ? textEntries.filter((p) => $canRetype(place, top, p.key)).map((p) => p.key) : []),
+          levels: new Set<number>(top && $isHeadingNode(top) ? $levelsKeepingType(place, top) : []),
           formats,
           allowed: new Set(ALL_MARKS.filter((m) => markAllowed(entry, m))),
         };
@@ -92,7 +125,7 @@ function useToolbarState(editor: LexicalEditor | null, spec: TemplateSpec): Tool
       });
     read();
     return editor.registerUpdateListener(read);
-  }, [editor, palette]);
+  }, [editor, place]);
   useEffect(() => {
     if (!editor) return;
     const unUndo = editor.registerCommand(CAN_UNDO_COMMAND, (canUndo) => (setState((s) => ({ ...s, canUndo })), false), COMMAND_PRIORITY_LOW);
@@ -105,20 +138,11 @@ function useToolbarState(editor: LexicalEditor | null, spec: TemplateSpec): Tool
   return state;
 }
 
-/** Turn the selection's block into a paragraph or a heading of a palette
- * entry, keeping its id. */
-function $convertTop(to: { base: "paragraph" | "section"; variant?: string }, level = 1) {
+/** Turn the selection's block into a paragraph or a section of a palette
+ * entry, keeping its id (a section goes to the level where it's that entry). */
+function $convertTop(place: EditorPlace, key: string) {
   const top = $selectedTopNode();
-  if (!top || !$isElementNode(top)) return;
-  const meta = $getState(top, metaState);
-  const attrs: Record<string, unknown> = to.base === "section" ? { numbered: true } : {};
-  if (meta && to.base === "section" && $isHeadingNode(top)) Object.assign(attrs, meta.attrs);
-  if (to.variant) attrs.variant = to.variant;
-  else delete attrs.variant;
-  const next: ElementNode = to.base === "section" ? $createHeadingNode(`h${Math.min(level, 6)}` as HeadingTagType) : $createParagraphNode();
-  if (meta) $setState(next, metaState, { id: meta.id, attrs });
-  top.replace(next, true);
-  next.selectEnd();
+  if (top) $convertNode(place, top, key);
 }
 
 function $setMeta(patch: Record<string, unknown>) {
@@ -187,28 +211,88 @@ function AtomButton<T extends Inline>({
   );
 }
 
-export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | null; spec: TemplateSpec; readOnly: boolean }) {
-  const state = useToolbarState(editor, spec);
+/** "+": the template's palette, searchable by name. Entries that can't go
+ * at the caret (a section where no level in reach is that entry) are greyed.
+ * A table asks for its size first. */
+function InsertMenu({ editor, place, disabled }: { editor: LexicalEditor | null; place: EditorPlace; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [allowed, setAllowed] = useState<Set<string>>(new Set());
+  const [sizing, setSizing] = useState<PaletteItem | null>(null);
+  const palette = useMemo(() => editorPalette(place.spec), [place]);
+  const onOpenChange = (next: boolean) => {
+    if (next && editor) setAllowed(new Set(editor.getEditorState().read(() => palette.filter((p) => $canInsert(place, p.key)).map((p) => p.key))));
+    if (!next) setSizing(null);
+    setOpen(next);
+  };
+  const insert = (p: PaletteItem, size?: { rows: number; cols: number }) => {
+    setOpen(false);
+    setSizing(null);
+    editor?.update(() => $insertPaletteBlock(place, p.key, size));
+    editor?.focus();
+  };
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button type="button" className={btn} aria-label="Insert element" title="Insert element" disabled={disabled} data-insert-menu-trigger="">
+          <Plus className="size-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-0" align="start" data-insert-menu="">
+        {sizing ? (
+          <TableSizePicker
+            label={sizing.entry.label}
+            initial={{ rows: 3, cols: Number(sizing.entry.defaults?.columns) || 3 }}
+            onPick={(size) => insert(sizing, size)}
+            onBack={() => setSizing(null)}
+          />
+        ) : (
+          <Command filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
+            <CommandInput placeholder="Search elements…" aria-label="Search elements" />
+            <CommandList>
+              <CommandEmpty>No matching element</CommandEmpty>
+              {palette.map((p) => {
+                const Icon = BLOCK_ICONS[p.entry.base];
+                return (
+                  <CommandItem
+                    key={p.key}
+                    value={`${p.entry.label} ${p.key}`}
+                    data-palette-key={p.key}
+                    disabled={!allowed.has(p.key)}
+                    title={allowed.has(p.key) ? undefined : `A ${p.entry.label} can't go here`}
+                    onSelect={() => (p.entry.base === "table" ? setSizing(p) : insert(p))}
+                  >
+                    <Icon />
+                    {p.entry.label}
+                  </CommandItem>
+                );
+              })}
+            </CommandList>
+          </Command>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function Toolbar({ editor, spec, region, readOnly }: { editor: LexicalEditor | null; spec: TemplateSpec; region: string; readOnly: boolean }) {
+  const place = useMemo(() => ({ spec, region }), [spec, region]);
+  const state = useToolbarState(editor, place);
   const palette = useMemo(() => editorPalette(spec), [spec]);
-  const textEntries = palette.filter((p) => p.entry.base === "paragraph" || p.entry.base === "section");
+  const textEntries = textPalette(palette);
   const hasList = palette.some((p) => p.entry.base === "list");
   const disabled = readOnly || !editor;
   const inText = state.kind !== null && ["paragraph", "section", "quote", "list"].includes(state.kind.type);
-
-  const currentKey =
-    state.kind && (state.kind.type === "paragraph" || state.kind.type === "section")
-      ? textEntries.find((p) => p.entry.base === state.kind!.type && p.entry.variant === state.kind!.variant)?.key ?? ""
-      : "";
+  const { currentKey } = state;
 
   const update = (fn: () => void) => editor?.update(fn);
 
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b bg-white px-3 py-1.5" data-toolbar="">
-      <button type="button" className={btn} title="Undo" disabled={disabled || !state.canUndo} onClick={() => editor?.dispatchCommand(UNDO_COMMAND, undefined)}>
-        ↶
+      <button type="button" className={btn} title="Undo" aria-label="Undo" disabled={disabled || !state.canUndo} onClick={() => editor?.dispatchCommand(UNDO_COMMAND, undefined)}>
+        <Undo2 className="size-4" />
       </button>
-      <button type="button" className={btn} title="Redo" disabled={disabled || !state.canRedo} onClick={() => editor?.dispatchCommand(REDO_COMMAND, undefined)}>
-        ↷
+      <button type="button" className={btn} title="Redo" aria-label="Redo" disabled={disabled || !state.canRedo} onClick={() => editor?.dispatchCommand(REDO_COMMAND, undefined)}>
+        <Redo2 className="size-4" />
       </button>
       <span className="mx-1 h-5 w-px bg-neutral-200" />
 
@@ -218,13 +302,13 @@ export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | nu
         value={currentKey}
         disabled={disabled || !(state.kind?.type === "paragraph" || state.kind?.type === "section")}
         onChange={(e) => {
-          const item = textEntries.find((p) => p.key === e.target.value);
-          if (item) update(() => $convertTop({ base: item.entry.base as "paragraph" | "section", variant: item.entry.variant }, state.level ?? 1));
+          const key = e.target.value;
+          if (key) update(() => $convertTop(place, key));
         }}
       >
         {currentKey === "" && <option value="">—</option>}
         {textEntries.map((p) => (
-          <option key={p.key} value={p.key}>
+          <option key={p.key} value={p.key} disabled={p.key !== currentKey && !state.retypes.has(p.key)}>
             {p.entry.label}
           </option>
         ))}
@@ -237,9 +321,9 @@ export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | nu
               type="button"
               className={btn}
               data-on={state.level === n}
-              disabled={disabled}
-              title={`Level ${n}`}
-              onClick={() => update(() => $convertTop({ base: "section", variant: state.kind?.variant }, n))}
+              disabled={disabled || !state.levels.has(n)}
+              title={state.levels.has(n) ? `Level ${n}` : `At level ${n} this would no longer be a ${textEntries.find((p) => p.key === currentKey)?.entry.label ?? "heading"}`}
+              onClick={() => update(() => $setHeadingLevel($selectedTopNode()!, n))}
             >
               H{n}
             </button>
@@ -266,6 +350,7 @@ export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | nu
         type="button"
         className={btn}
         title={state.allowed.has("link") ? "Link" : "Links aren't allowed here by the template"}
+        aria-label="Link"
         data-on={state.formats.has("link")}
         data-mark="link"
         disabled={disabled || !inText || !state.allowed.has("link")}
@@ -277,7 +362,7 @@ export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | nu
           }
         }}
       >
-        🔗
+        <Link2 className="size-4" />
       </button>
       <span className="mx-1 h-5 w-px bg-neutral-200" />
 
@@ -333,23 +418,7 @@ export function Toolbar({ editor, spec, readOnly }: { editor: LexicalEditor | nu
       />
       <span className="mx-1 h-5 w-px bg-neutral-200" />
 
-      <select
-        className="h-7 rounded border border-neutral-200 bg-white px-1 text-sm disabled:opacity-40"
-        aria-label="Insert block"
-        value=""
-        disabled={disabled}
-        onChange={(e) => {
-          const key = e.target.value;
-          if (key) update(() => $insertPaletteBlock(spec, key));
-        }}
-      >
-        <option value="">+ Insert…</option>
-        {palette.map((p) => (
-          <option key={p.key} value={p.key}>
-            {p.entry.label}
-          </option>
-        ))}
-      </select>
+      <InsertMenu editor={editor} place={place} disabled={disabled} />
 
       {state.kind?.type === "section" && state.meta && (
         <span className="ml-auto flex items-center gap-2 text-xs text-neutral-600" data-section-settings="">
